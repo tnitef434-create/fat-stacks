@@ -46,13 +46,28 @@ const glowTex = tex(128, 128, (g, w) => { const r = g.createRadialGradient(w / 2
 // ---------- one lighting patch for every surface ----------
 // uVol is a 3D texture of the whole district: rgb = light from lamps, signs and shop fronts, a = how much sky a spot can see.
 const HALF = 160, VN = [200, 20, 200], VS = [320, 30, 320], RLN = 14;
-const U = { vol: { value: null }, night: { value: 0 }, time: { value: 0 }, wet: { value: 1 }, noise: { value: noiseT }, rl: { value: Array.from({ length: RLN }, () => new THREE.Vector4(0, -99, 0, 1)) }, rc: { value: Array.from({ length: RLN }, () => V(0, 0, 0)) }, kl: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -99, 0, 0)) }, kc: { value: Array.from({ length: 4 }, () => V(0, 0, 0)) }, kd: { value: .3 } };
+const U = { vol: { value: null }, night: { value: 0 }, time: { value: 0 }, wet: { value: 1 }, noise: { value: noiseT }, rl: { value: Array.from({ length: RLN }, () => new THREE.Vector4(0, -99, 0, 1)) }, rc: { value: Array.from({ length: RLN }, () => V(0, 0, 0)) }, kl: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -99, 0, 0)) }, kc: { value: Array.from({ length: 4 }, () => V(0, 0, 0)) }, kd: { value: .3 }, fr: { value: 0 }, gi: { value: null }, gk: { value: 1 }, mb: { value: -.5 } };
 const VOLGL = `uniform highp sampler3D uVol;uniform sampler2D uNoise;uniform float uNight,uTime,uWet;
 vec4 volAt(vec3 p){vec4 v=texture(uVol,vec3((p.x+160.)/320.,p.y/30.,(p.z+160.)/320.));v.rgb=v.rgb*v.rgb*9.;v.rgb=mix(v.rgb,vec3(dot(v.rgb,vec3(.3,.55,.15))),.3);return v;}
 float puddle(vec2 p){float a=texture2D(uNoise,p*.021).r*.7+texture2D(uNoise,p*.083+.37).r*.3;return smoothstep(.56,.66,a)*uWet;}`;
+// Sunlight: a fine shadow map around you, a wide one over the whole city, both softer the further the shadow falls.
+const SHQ = LOWQ ? [4, 6, 3, 4] : [7, 12, 5, 9], NEARW = 58, FARW = 430, SUNGL = `uniform float uFr;uniform highp sampler3D uGI;uniform float uGK;
+float ign_(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+#if defined(USE_SHADOWMAP)&&NUM_DIR_LIGHT_SHADOWS>1
+vec2 vog_(int i,float n,float a){float t=float(i)*2.39996+a;return sqrt((float(i)+.5)/n)*vec2(cos(t),sin(t));}
+float soft_(sampler2D m,vec3 p,float a,float W,float Z,float R,float lo,int B,int N){float b=0.,n=0.,z=p.z-.06/Z;for(int i=0;i<B;i++){float d=unpackRGBAToDepth(texture2D(m,p.xy+vog_(i,float(B),a)*R/W));if(d<z-R*.25/Z){b+=d;n++;}}if(n<.5)b=z-.3/Z;else b/=n;float r=clamp((p.z-b)*Z*.026,lo,R);z-=r*.75/Z;float s=0.;for(int i=0;i<N;i++)s+=step(z,unpackRGBAToDepth(texture2D(m,p.xy+vog_(i,float(N),a+1.7)*r/W)));return s/float(N);}
+float sunShade(){float a=ign_(gl_FragCoord.xy+uFr*5.588)*6.2832;vec3 p=vDirectionalShadowCoord[0].xyz;vec2 e=abs(p.xy-.5);float k=smoothstep(.5,.44,max(e.x,e.y))*step(p.z,1.),s=1.;if(k>0.)s=soft_(directionalShadowMap[0],p,a,${NEARW}.,259.,.9,.022,${SHQ[0]},${SHQ[1]});if(k<1.){vec3 q=vDirectionalShadowCoord[1].xyz;vec2 g=abs(q.xy-.5);float f=max(g.x,g.y)<.499&&q.z<1.?soft_(directionalShadowMap[1],q,a,${FARW}.,699.,1.6,.14,${SHQ[2]},${SHQ[3]}):1.;s=mix(f,s,k);}return s;}
+#else
+float sunShade(){return 1.;}
+#endif
+vec3 giAt(vec3 p){return texture(uGI,vec3((p.x+160.)/320.,clamp(p.y/30.,.03,.98),(p.z+160.)/320.)).rgb;}`;
+const LFB = (() => { const s = THREE.ShaderChunk.lights_fragment_begin, a = s.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'), b = s.indexOf('#if ( NUM_RECT_AREA_LIGHTS > 0 )'); return s.slice(0, a) + `#if (NUM_DIR_LIGHTS>0)&&defined(RE_Direct)
+{DirectionalLight dl=directionalLights[0];getDirectionalLightInfo(dl,directLight);if(receiveShadow&&dot(geometryNormal,directLight.direction)>-.4)directLight.color*=sunShade();RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);}
+#endif
+` + s.slice(b); })();
 function patch(m, o = {}) { // o: ground, room, macro, glsl hooks
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uVol: U.vol, uNight: U.night, uTime: U.time, uWet: U.wet, uNoise: U.noise, ...(o.room ? { uRL: U.rl, uRC: U.rc } : {}), ...(o.dyn ? { uKL: U.kl, uKC: U.kc, uKD: U.kd } : {}), ...(o.uniforms || {}) });
+    Object.assign(s.uniforms, { uVol: U.vol, uNight: U.night, uTime: U.time, uWet: U.wet, uNoise: U.noise, uFr: U.fr, uGI: U.gi, uGK: U.gk, uMB: U.mb, ...(o.room ? { uRL: U.rl, uRC: U.rc } : {}), ...(o.dyn ? { uKL: U.kl, uKC: U.kc, uKD: U.kd } : {}), ...(o.uniforms || {}) });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP,vWN;uniform float uTime;' + (o.vpars || '')).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (o.vert || ''))
       .replace('#include <project_vertex>', `#include <project_vertex>
       {vec4 w_=vec4(transformed,1.);vec3 n_=objectNormal;
@@ -62,11 +77,12 @@ function patch(m, o = {}) { // o: ground, room, macro, glsl hooks
       vWP=(modelMatrix*w_).xyz;vWN=mat3(modelMatrix)*n_;}`);
     if (m.vertexColors && !o.col1) s.vertexShader = s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_COLOR_ALPHA\nvColor=vec4(color.rgb*2.,1.);\n#endif');
     let f = s.fragmentShader; const ch = THREE.ShaderChunk;
-    f = f.replace('#include <common>', `#include <common>\nvarying vec3 vWP,vWN;${VOLGL}${o.room ? `uniform vec4 uRL[${RLN}];uniform vec3 uRC[${RLN}];` : ''}${o.dyn ? 'uniform vec4 uKL[4];uniform vec3 uKC[4];uniform float uKD;' : ''}${o.fpars || ''}`)
-      .replace('#include <map_fragment>', '#include <map_fragment>\n' + (o.macro ? `{vec2 q=abs(vWN.y)>.6?vWP.xz:vec2(vWP.x+vWP.z,vWP.y);float a=texture2D(uNoise,q*vec2(.037,.029)).r,b=texture2D(uNoise,q*vec2(.21,.043)).g;diffuseColor.rgb*=mix(1.,(.62+.76*a)*(.8+.4*b),${o.macro.toFixed(2)});}` : '') + (o.color || ''))
+    f = f.replace('#include <common>', `#include <common>\nvarying vec3 vWP,vWN;uniform float uMB;${VOLGL}${o.room ? `uniform vec4 uRL[${RLN}];uniform vec3 uRC[${RLN}];` : ''}${o.dyn ? 'uniform vec4 uKL[4];uniform vec3 uKC[4];uniform float uKD;' : ''}${o.fpars || ''}`)
+      .replace('#include <lights_pars_begin>', '#include <lights_pars_begin>\n').replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n' + SUNGL).replace('#include <lights_fragment_begin>', LFB)
+      .replace('#include <map_fragment>', ch.map_fragment.replace('texture2D( map, vMapUv )', 'texture2D( map, vMapUv, uMB )') + '\n' + (o.macro ? `{vec2 q=abs(vWN.y)>.6?vWP.xz:vec2(vWP.x+vWP.z,vWP.y);float a=texture2D(uNoise,q*vec2(.037,.029)).r,b=texture2D(uNoise,q*vec2(.21,.043)).g;diffuseColor.rgb*=mix(1.,(.62+.76*a)*(.8+.4*b),${o.macro.toFixed(2)});}` : '') + (o.color || ''))
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor=roughness;float isM=0.;
       #ifdef USE_NORMALMAP
-      vec4 tN=texture2D(normalMap,vNormalMapUv);isM=step(.5,tN.b);roughnessFactor*=clamp(isM>.5?(tN.b-.53)/.47:tN.b/.47,0.,1.);
+      vec4 tN=texture2D(normalMap,vNormalMapUv,uMB);isM=step(.5,tN.b);roughnessFactor*=clamp(isM>.5?(tN.b-.53)/.47:tN.b/.47,0.,1.);
       #endif
       ${o.ground ? 'float pud=puddle(vWP.xz)*smoothstep(.7,.95,vWN.y);diffuseColor.rgb*=mix(1.,.5,max(pud,.35*uWet));roughnessFactor=mix(roughnessFactor*mix(1.,.8,uWet),.045,pud);' : ''}${o.rough || ''}`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=max(metalness,isM);')
@@ -77,7 +93,7 @@ function patch(m, o = {}) { // o: ground, room, macro, glsl hooks
       {vec3 wn=inverseTransformDirection(geometryNormal,viewMatrix);vec4 v_=volAt(vWP+normalize(vWN)*.7+wn*.8);float in_=1.-smoothstep(.0,.05,v_.a);
       ${o.room ? `iblIrradiance*=.35;
       for(int i=0;i<${RLN};i++){vec3 L=uRL[i].xyz-vWP;float d2=dot(L,L);L*=inversesqrt(d2);float nl=max(dot(wn,L),0.)*.8+.2*max(dot(normalize(vWN),L),0.);float at=uRL[i].w/(d2+.6);irradiance+=uRC[i]*nl*at*3.14;vec3 H=normalize(L+normalize(cameraPosition-vWP));float sp=pow(max(dot(wn,H),0.),mix(280.,6.,sqrt(material.roughness)));reflectedLight.directSpecular+=uRC[i]*at*sp*nl*mix(1.2,.06,sqrt(material.roughness))*(material.specularColor*4.+.05);}`
-        : `float sv=clamp(v_.a*1.25+.03,0.,1.);iblIrradiance*=sv*mix(1.75,1.2,uNight);irradiance+=v_.rgb*3.14*mix(uNight,1.,in_);radiance=mix(v_.rgb*.55,radiance*mix(.25,1.,sv),clamp(sv*4.,0.,1.));
+        : `float sv=clamp(v_.a*1.25+.03,0.,1.);iblIrradiance*=sv*mix(1.75,1.2,uNight);irradiance+=v_.rgb*3.14*mix(uNight,1.,in_)+giAt(vWP+wn*2.4+vec3(0.,.6,0.))*uGK*(1.-in_);radiance=mix(v_.rgb*.55,radiance*mix(.25,1.,sv),clamp(sv*4.,0.,1.));
       #ifdef USE_CLEARCOAT
       clearcoatRadiance=mix(v_.rgb*.55,clearcoatRadiance*mix(.4,1.,sv),clamp(sv*4.,0.,1.));
       #endif`}

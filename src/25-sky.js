@@ -1,10 +1,12 @@
 // ---------- atmosphere, clouds, sun and moon ----------
 // The sky is real single scattering plus marched clouds, painted into a texture a strip at a time so it costs almost nothing per frame.
-const sun = new THREE.DirectionalLight(0xffffff, 4); scene.add(sun, sun.target); sun.castShadow = true; { const s = sun.shadow; s.mapSize.setScalar(LOWQ ? 2048 : 4096); const c = s.camera; c.left = c.bottom = -52; c.right = c.top = 52; c.near = 1; c.far = 260; s.bias = -.0004; s.normalBias = .04; s.radius = 1.6; }
+const sun = new THREE.DirectionalLight(0xffffff, 4); scene.add(sun, sun.target); sun.castShadow = true; { const s = sun.shadow; s.mapSize.setScalar(LOWQ ? 2048 : 4096); const c = s.camera; c.left = c.bottom = -NEARW / 2; c.right = c.top = NEARW / 2; c.near = 1; c.far = 260; s.bias = 0; s.normalBias = .035; }
+const sunF = new THREE.DirectionalLight(0xffffff, 0); scene.add(sunF, sunF.target); sunF.castShadow = true; { const s = sunF.shadow, c = s.camera; s.mapSize.setScalar(LOWQ ? 2048 : 4096); c.left = c.bottom = -FARW / 2; c.right = c.top = FARW / 2; c.near = 1; c.far = 700; s.bias = 0; s.normalBias = .16; s.autoUpdate = false; }
 const SK = { sun: { value: V(0, 1, 0) }, moon: { value: V(.5, .62, -.6).normalize() }, sunC: { value: C(1) }, night: U.night, time: { value: 0 }, noise: { value: noiseT }, a: { value: null }, b: { value: null }, mix: { value: 0 } };
 const SKYUV = 'vec2 skyUV(vec3 d){return vec2(atan(d.z,d.x)/6.2831853+.5,sqrt(clamp(d.y,0.,1.)));}';
 const SKYPARS = `uniform sampler2D uSkA,uSkB;uniform float uSkM;${SKYUV}vec3 skyAt(vec3 d){vec2 u=skyUV(d);u.y=clamp(u.y,.002,.996);return mix(texture2D(uSkA,u).rgb,texture2D(uSkB,u).rgb,uSkM);}`;
 const skyUni = { uSkA: SK.a, uSkB: SK.b, uSkM: SK.mix };
+const airRT = new THREE.WebGLRenderTarget(128, 32, { type: THREE.HalfFloatType, depthBuffer: false }); airRT.texture.wrapS = THREE.RepeatWrapping; let airAt = 0; // the same sky without clouds: the colour distance fades to
 const skyRT = [0, 1].map(() => { const t = new THREE.WebGLRenderTarget(LOWQ ? 1536 : 3072, LOWQ ? 384 : 768, { type: THREE.HalfFloatType, depthBuffer: false }); t.texture.wrapS = THREE.RepeatWrapping; return t; });
 const FSQ = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), fsScene = new THREE.Scene(); FSQ.frustumCulled = false; fsScene.add(FSQ);
 const FSV = 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
@@ -21,9 +23,11 @@ void main(){float az=(v.x-.5)*6.2831853,y=v.y*v.y,r=sqrt(1.-y*y);vec3 d=vec3(cos
   for(int i=0;i<N;i++){if(T<.02)break;vec3 p=vec3(0.,0.,0.)+d*(t0+st*(float(i)+j));p.y=mix(1500.,2200.,(float(i)+j)/float(N));float q=dens(p);if(q>.003){float a=dens(p+ld*70.)+dens(p+ld*170.)*1.4+dens(p+ld*380.)*1.6;float b=exp(-a*1.25)*.75+exp(-a*.3)*.25;float w=1.-exp(-q*5.*2.);vec3 s=lc*b*ph*(1.-exp(-q*8.)*.6)+amb*(.4+.6*(p.y-1500.)/700.);L+=T*w*s;T*=1.-w;}}
   float fade=smoothstep(.018,.16,y);c=mix(c,c*T+L,fade);}
  gl_FragColor=vec4(max(c,vec3(0.)),1.);}` });
+const airPaint = skyPaint.clone(); Object.assign(airPaint.uniforms, skyPaint.uniforms); airPaint.fragmentShader = airPaint.fragmentShader.replace('if(y>.018){', 'if(y>2.){');
 skyRT.push(skyRT[0].clone()); skyRT[2].texture.wrapS = THREE.RepeatWrapping; // two finished skies to blend between, one being painted
 let skyStrip = 0, skyCur = 2, swapN = 0; const STRIPS = 32;
 function paintSky(all) {
+  if (all || !(airAt++ % 24)) { FSQ.material = airPaint; renderer.setRenderTarget(airRT); renderer.render(fsScene, fsCam); }
   FSQ.material = skyPaint; if (all) { for (const q of skyRT) { q.scissorTest = false; renderer.setRenderTarget(q); renderer.render(fsScene, fsCam); } SK.a.value = skyRT[0].texture; SK.b.value = skyRT[1].texture; skyCur = 2; skyStrip = 0; SK.mix.value = 0; renderer.setRenderTarget(null); return; }
   const t = skyRT[skyCur], a = Math.floor(t.width * skyStrip / STRIPS), b = Math.floor(t.width * (skyStrip + 1) / STRIPS); t.scissorTest = true; t.scissor.set(a, 0, b - a, t.height); t.viewport.set(0, 0, t.width, t.height); renderer.setRenderTarget(t); renderer.render(fsScene, fsCam); renderer.setRenderTarget(null); skyStrip++; SK.mix.value = skyStrip / STRIPS;
   if (skyStrip >= STRIPS) { skyStrip = 0; const old = skyRT.findIndex(r => r.texture === SK.a.value); SK.a.value = SK.b.value; SK.b.value = t.texture; SK.mix.value = 0; skyCur = old; swapN++; }
@@ -61,4 +65,21 @@ function setSky(t, full) {
   if (full) { paintSky(true); refreshEnv(); envSwap = swapN; } else { paintSky(); if (swapN - envSwap >= 2) { envSwap = swapN; refreshEnv(); } }
 }
 const _sf = V(0, 0, 0), _sr = V(0, 0, 0), _su = V(0, 0, 0);
-function aimSun(x, z, y = 0) { const d = sun.userData.dir, tx = 104 / sun.shadow.mapSize.x; _sr.crossVectors(V(0, 1, 0), d).normalize(); _su.crossVectors(d, _sr); _sf.set(x, y, z); const a = _sf.dot(_sr), b = _sf.dot(_su); _sf.addScaledVector(_sr, Math.round(a / tx) * tx - a).addScaledVector(_su, Math.round(b / tx) * tx - b); sun.target.position.copy(_sf); sun.position.copy(_sf).addScaledVector(d, 120); sun.target.updateMatrixWorld(); sun.updateMatrixWorld(); }
+function aimSun(x, z, y = 0) { const d = sun.userData.dir, tx = NEARW / sun.shadow.mapSize.x; _sr.crossVectors(V(0, 1, 0), d).normalize(); _su.crossVectors(d, _sr); _sf.set(x, y, z); const a = _sf.dot(_sr), b = _sf.dot(_su); _sf.addScaledVector(_sr, Math.round(a / tx) * tx - a).addScaledVector(_su, Math.round(b / tx) * tx - b); sun.target.position.copy(_sf); sun.position.copy(_sf).addScaledVector(d, 120); sun.target.updateMatrixWorld(); sun.updateMatrixWorld(); }
+
+// ---------- the city seen from the sun: its long shadows, and the light that bounces off whatever it hits ----------
+const RSN = LOWQ ? 384 : 640, rsmRT = new THREE.WebGLRenderTarget(RSN, RSN, { type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(RSN, RSN, THREE.UnsignedIntType), minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), rsmCam = new THREE.OrthographicCamera(-FARW / 2, FARW / 2, FARW / 2, -FARW / 2, 1, 700);
+const GIN = [80, 12, 80], giRT = new THREE.WebGL3DRenderTarget(GIN[0], GIN[1], GIN[2], { type: THREE.HalfFloatType, depthBuffer: false }); giRT.texture.minFilter = giRT.texture.magFilter = THREE.LinearFilter; giRT.texture.wrapR = THREE.ClampToEdgeWrapping; U.gi.value = giRT.texture;
+const giM = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { tL: { value: rsmRT.texture }, tZ: { value: rsmRT.depthTexture }, uV: { value: new THREE.Matrix4() }, uZ: { value: 0 }, uA: { value: 1 } }, vertexShader: FSV, fragmentShader: `varying vec2 v;uniform sampler2D tL,tZ;uniform mat4 uV;uniform float uZ,uA;const float W=${FARW}.;
+vec3 at(vec2 u){return vec3((u-.5)*W,-1.-texture2D(tZ,u).r*699.);}
+void main(){vec3 w=vec3((v.x-.5)*320.,v.y*30.,(uZ-.5)*320.),p=(uV*vec4(w,1.)).xyz,E=vec3(0.);const int N=150;const float R=17.;float e=1./${RSN}.;for(int i=0;i<N;i++){float r=(float(i)+.5)/float(N),t=float(i)*2.39996;vec2 u=(p.xy+r*R*vec2(cos(t),sin(t)))/W+.5;float z=texture2D(tZ,u).r;if(z>.9999)continue;vec3 q=at(u),a=at(u+vec2(e,0.))-q,b=at(u+vec2(0.,e))-q,a2=q-at(u-vec2(e,0.)),b2=q-at(u-vec2(0.,e));if(abs(a2.z)<abs(a.z))a=a2;if(abs(b2.z)<abs(b.z))b=b2;vec3 n=normalize(cross(a,b)),d=p-q;float d2=dot(d,d);d*=inversesqrt(d2);vec3 L=min(texture2D(tL,u).rgb,vec3(3.));E+=L*max(dot(n,d),0.)/max(n.z,.3)*r*2./(d2+5.);}
+gl_FragColor=vec4(E*3.1416*R*R/float(N),uA);}` });
+const farObj = [], farSun = V(0, 0, 0); let farAll = null, giLeft = 0, farAt = -9;
+function giStep(n, a) { giM.uniforms.uA.value = a; FSQ.material = giM; for (let i = 0; i < n && giLeft > 0; i++) { giLeft--; giM.uniforms.uZ.value = (giLeft + .5) / GIN[2]; renderer.setRenderTarget(giRT, giLeft); renderer.autoClear = false; renderer.render(fsScene, fsCam); } renderer.autoClear = true; renderer.setRenderTarget(null); }
+function farStep(T, cut) { // only when the sun has moved enough to notice
+  const d = sun.userData.dir; if (!cut && giLeft > 0) giStep(8, .5); if (!cut && (d.angleTo(farSun) < .0028 || T - farAt < 1.6)) return; farSun.copy(d); farAt = T;
+  farAll ||= scene.children.filter(o => !o.isLight && !(farObj.includes(o)) && !(o.isMesh && !o.isInstancedMesh && !o.matrixAutoUpdate && !tiled.some(t => t.m === o))); const was = farAll.map(o => o.visible); for (const o of scene.children) if (!farAll.includes(o) && !o.isLight && !farObj.includes(o) && o.matrixAutoUpdate) { farAll.push(o); was.push(o.visible); }
+  farAll.forEach(o => { o.visible = false; }); farObj.forEach(o => { o.visible = true; }); sunF.target.position.set(0, 0, 0); sunF.position.copy(d).multiplyScalar(340); sunF.updateMatrixWorld(); sunF.target.updateMatrixWorld(); rsmCam.position.copy(sunF.position); rsmCam.lookAt(0, 0, 0); rsmCam.updateMatrixWorld();
+  sun.shadow.autoUpdate = false; sunF.shadow.needsUpdate = true; renderer.shadowMap.needsUpdate = true; renderer.setRenderTarget(rsmRT); renderer.render(scene, rsmCam); renderer.setRenderTarget(null); sun.shadow.autoUpdate = true; farAll.forEach((o, i) => { o.visible = was[i]; }); farObj.forEach(o => { o.visible = false; });
+  giM.uniforms.uV.value.copy(rsmCam.matrixWorldInverse); giLeft = GIN[2]; if (cut) giStep(GIN[2], 1);
+}
