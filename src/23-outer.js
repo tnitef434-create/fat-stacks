@@ -1,7 +1,7 @@
 // ---------- the outer districts: towers in the north, harbour in the south, the elevated line in the west ----------
-const PARKW = (x, z, a, t, c) => PARK.push([x, z, a, t ?? wp(['sedan', 'sedan', 'suv', 'sedan', 'sport', 'van', 'ccar']), c ?? wp([0x1a1c20, 0xb9bec4, 0x7c1d1b, 0x1f3a5c, 0xe8e6e0, 0x3f4a44, 0x5b5f66, 0x8a6a2a, 0x24435a])]);
+const PARKW = (x, z, a, t, c) => PARK.push([x, z, a, t ?? wp(['sedan', 'hatch', 'suv', 'sedan', 'coupe', 'van', 'ccar', 'pickup', 'hatch', 'suv']), c ?? wp([0x1a1c20, 0xb9bec4, 0x7c1d1b, 0x1f3a5c, 0xe8e6e0, 0x3f4a44, 0x5b5f66, 0x8a6a2a, 0x24435a])]);
 const okCar = (x, z, a, t) => { const [w, l] = CARD[t], q = Math.abs(Math.sin(a)) > .7, hw = (q ? l : w) / 2 + .25, hd = (q ? w : l) / 2 + .25; for (const b of cols) if (b.on && b.y1 > .3 && b.y0 < 1 && x + hw > b.x0 && x - hw < b.x1 && z + hd > b.z0 && z - hd < b.z1) return false; return true; };
-function parkAt(x, z, a, t, c) { t ??= wp(['sedan', 'sedan', 'suv', 'sedan', 'sport', 'van', 'ccar']); if (!okCar(x, z, a, t)) return; PARKW(x, z, a, t, c); const [w, l, h] = CARD[t], q = Math.abs(Math.sin(a)) > .7; solid(x, 0, z, q ? l : w, h * .62, q ? w : l, { car: 1 }); solid(x, 0, z, q ? l * .5 : w * .84, h, q ? w * .84 : l * .5, { car: 1 }); }
+function parkAt(x, z, a, t, c) { t ??= wp(['sedan', 'hatch', 'suv', 'sedan', 'coupe', 'van', 'ccar', 'pickup', 'hatch', 'suv']); if (!okCar(x, z, a, t)) return; PARKW(x, z, a, t, c); const [w, l, h] = CARD[t], q = Math.abs(Math.sin(a)) > .7; solid(x, 0, z, q ? l : w, h * .62, q ? w : l, { car: 1 }); solid(x, 0, z, q ? l * .5 : w * .84, h, q ? w * .84 : l * .5, { car: 1 }); }
 const outBlocks = [];
 function fill(cx, cz, w, d, nx, nz, spec) { // a block of buildings with alleys between them
   slab(M.walk, cx, cz, w, d, 2.4, 0, .15); outBlocks.push([cx, cz, w, d]); const s = 2.9, g = 5.2, bw = (w - s * 2 - g * (nx - 1)) / nx, bd = (d - s * 2 - g * (nz - 1)) / nz; let k = 0;
