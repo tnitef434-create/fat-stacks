@@ -9,10 +9,15 @@ const LOWQ = save.qual === 'low', TAU = Math.PI * 2;
 const ASSET = location.protocol === 'file:' ? 'https://tnitef434-create.github.io/fat-stacks/assets/' : 'assets/'; // a saved copy borrows the art from the site
 
 // ---------- loading: everything waits on this list ----------
-const loads = []; let loadN = 0, loadDone = 0;
-const track = p => { loadN++; loads.push(p.then(v => { loadDone++; $('loadBar').style.width = 8 + loadDone / loadN * 72 + '%'; return v; })); return p; };
+const PACKS = /*__PACKS__*/{}, CDN = 'https://cdn.jsdelivr.net/gh/tnitef434-create/fat-stacks@main/assets/'; // name: [version, bytes]
+const loads = [], track = p => { loads.push(p); return p; }, loadAll = Object.values(PACKS).reduce((a, p) => a + p[1], 0); let loadGot = 0;
+async function get(n) { // a file, however shaky the line: four tries at the site, then a mirror
+  const [v, size] = PACKS[n]; let err; for (let k = 0; k < 6; k++) { let mine = 0; if (k) await new Promise(r => setTimeout(r, 350 * 2 ** Math.min(k, 4))); try {
+    const r = await fetch((k < 4 ? ASSET : CDN) + n + '.bin?' + v, k ? { cache: 'reload' } : {}); if (!r.ok) throw new Error(r.status); const out = new Uint8Array(size), rd = r.body.getReader(); for (;;) { const { done, value } = await rd.read(); if (done) break; out.set(value, mine); mine += value.length; loadGot += value.length; $('loadBar').style.width = 6 + loadGot / loadAll * 72 + '%'; } if (mine !== size) throw new Error('cut short'); return out;
+  } catch (e) { err = e; loadGot -= mine; } } throw new Error(`Could not load ${n} (${err?.message}). Check your connection and reload.`);
+}
 async function bin(n) { // gzip: u32 header size, JSON header, then raw arrays
-  const r = await fetch(ASSET + n + '.bin'); if (!r.ok) throw new Error('Could not load ' + n); const b = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), h = new DataView(b).getUint32(0, true);
+  const b = await new Response(new Blob([await get(n)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), h = new DataView(b).getUint32(0, true);
   return { meta: JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, h))), b, o: 4 + h };
 }
 function unpack(f, m, flipV) { // 16-bit positions and uvs, 8-bit normals back to a geometry
@@ -24,10 +29,10 @@ function unpack(f, m, flipV) { // 16-bit positions and uvs, 8-bit normals back t
   g.setIndex(new THREE.BufferAttribute(m.w ? new Uint32Array(f.b, f.o + m.i, m.ic) : new Uint16Array(f.b, f.o + m.i, m.ic), 1)); return g;
 }
 const peopleP = track(bin('people')), animP = track(bin('anims'));
-const texCache = {};
+const texCache = {}, pics = {}, picsP = Promise.all(Object.keys(PACKS).filter(n => n.startsWith('tex')).map(async n => { const b = await get(n), h = new DataView(b.buffer).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + h))); for (const k in H) pics[k] = b.subarray(4 + h + H[k][0], 4 + h + H[k][0] + H[k][1]); })); track(picsP);
 function photo(name, { srgb = true, flip = false } = {}) { // a texture that fills itself in when its file arrives
   if (texCache[name]) return texCache[name]; const t = texCache[name] = new THREE.Texture(); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = LOWQ ? 2 : 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  track(fetch(ASSET + 't/' + name + '.webp').then(r => { if (!r.ok) throw new Error('Could not load ' + name); return r.blob(); }).then(async b => { let o = { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: flip ? 'flipY' : 'none' }; let im = await createImageBitmap(b, o); if (LOWQ && im.width > 512) im = await createImageBitmap(b, { ...o, resizeWidth: im.width / 2, resizeHeight: im.height / 2, resizeQuality: 'high' }); t.image = im; t.needsUpdate = true; })); return t;
+  track(picsP.then(async () => { if (!pics[name]) throw new Error('No picture called ' + name); const b = new Blob([pics[name]], { type: 'image/webp' }); pics[name].used = 1; let o = { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: flip ? 'flipY' : 'none' }; let im = await createImageBitmap(b, o); if (LOWQ && im.width > 512) im = await createImageBitmap(b, { ...o, resizeWidth: im.width / 2, resizeHeight: im.height / 2, resizeQuality: 'high' }); t.image = im; t.needsUpdate = true; })); return t;
 }
 function tex(w, h, draw, { srgb = true, repeat = true } = {}) { // a texture drawn in code
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
