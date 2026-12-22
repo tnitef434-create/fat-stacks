@@ -1,15 +1,23 @@
 # Fat Stacks
 
-First-person money grab for 5 players, in the browser. Bots fill empty seats.
+A first-person money grab in the browser. One city, 20 players, ten minutes.
 
-## Play with friends
-1. Open the site and press **Play with friends**.
-2. Press Esc, then **Copy invite**, and send the link.
-3. Friends open it and press **Join a room**.
+**Play:** https://tnitef434-create.github.io/fat-stacks/
 
-`fat-stacks.html` is the same game as a single file. Opened from disk, it uses the 4-letter room code instead of a link.
+Grab cash, crack safes, rob the armored truck, clear out the Vault. Money in your bag is at risk until you extract. Hold an extraction point for 20 seconds while its alarm rings, and you leave the city with everything you carry. The bigger the bag, the bigger the bonus.
 
-Free services it relies on: GitHub Pages for the page, jsDelivr for the 3D library, Google Fonts, and the public PeerJS server to introduce players. Play itself runs between the players' computers. Some strict school or work networks block that.
+- **Public server.** Press Play and you land on P1. If P1 is full you go to P2, and so on. Private rooms work too: open one and send the link.
+- **20 seats.** 18 for people, 2 always filled by bots. Bots loot, shop, shoot and extract like players do.
+- **Three extraction points.** Helipad, rail yard and dock.
+- **Safehouses.** Spend banked money on weapons and upgrades. They stay with you between visits.
+- **The Casino.** Slots, blackjack and roulette, with play money only.
+
+## How it runs
+There is no game server. The first player on a server hosts it from their browser, and someone else takes over if they leave. The page comes from GitHub Pages, the 3D library from jsDelivr, the fonts from Google Fonts, and the free public PeerJS server introduces players to each other. Some school and work networks block direct connections; the game then plays offline with bots.
+
+It needs a desktop browser with a real graphics card for the high settings. Graphics on Auto lowers the resolution when frames get slow.
 
 ## Change the game
-Edit files in `src/`, then run `node build.mjs`. Prices, loot values, events and round length are at the top of `src/00-core.js`.
+Edit files in `src/`, then run `node build.mjs`. Prices, loot values, events and round length are at the top of `src/00-core.js`. To try it locally, serve this folder with any web server and open `index.html`. Add `?solo` to play offline.
+
+Credits and licences are in [CREDITS.md](CREDITS.md).

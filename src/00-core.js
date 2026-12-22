@@ -1,10 +1,5 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const $ = id => document.getElementById(id);
@@ -12,8 +7,10 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
-const angLerp = (a, b, t) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; };
-const money = n => '$' + Math.round(n).toLocaleString('en-US');
+const angDiff = (a, b) => { let d = (b - a) % 6.283185; if (d > 3.141593) d -= 6.283185; if (d < -3.141593) d += 6.283185; return d; };
+const angLerp = (a, b, t) => a + angDiff(a, b) * t;
+const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
+const short = n => n >= 1e6 ? '$' + (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + 'M' : n >= 1e4 ? '$' + (n / 1e3).toFixed(n < 1e5 ? 1 : 0) + 'k' : money(n);
 const now = () => performance.now() / 1000;
 const pick = a => a[Math.random() * a.length | 0];
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -21,35 +18,50 @@ function rng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.im
 const hash = (a, b, c) => rng(Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791))();
 
 // ---- rules of the game, all tunable here ----
-const ROUND = 300, ENDTIME = 18, MAXP = 5;
-const COLORS = [0xff5a4e, 0x19c2b4, 0xffc02e, 0x9a78ff, 0x86d93b];
+const ROUND = 600, ENDTIME = 14, MAXP = 20, NBOT = 2, HUMANS = MAXP - NBOT; // bots always hold 10% of the seats
+const COLORS = Array.from({ length: MAXP }, (_, i) => new THREE.Color().setHSL((i * .381966 + .02) % 1, .78, .62).getHex());
 const CSSCOL = COLORS.map(c => '#' + c.toString(16).padStart(6, '0'));
-const BOTNAMES = ['Slick Rick', 'Penny', 'Big Tony', 'Goldie', 'Duchess'];
+const BOTNAMES = ['Slick Rick', 'Big Tony', 'Goldie', 'Duchess', 'Nickels', 'Ricochet', 'Velvet', 'Two-Tone', 'Marlowe', 'Dice', 'Penny', 'Sal the Safe'];
 const LOOT = [{ n: 'coins', v: 25 }, { n: 'cash', v: 100 }, { n: 'gold', v: 400 }, { n: 'diamond', v: 1500 }];
 const TIERS = [[.44, .87, .98], [.05, .5, .88], [0, .05, .4], [0, .0, .74]]; // cumulative odds per spawn tier
-const COST = [800, 2200, 5000, 11000];
+// getting your money out
+const ALARM = 20, LEAVE = 18, RETURN = 12, SHUT = 45, GIVEUP = 3.5; // seconds: alarm, vehicle leaving, coming back, whole pause, empty zone before it calls off
+const BONUS = [[60000, .6], [30000, .4], [15000, .25], [5000, .1]]; // bigger bags pay better
+const bonusOf = c => { for (const [m, b] of BONUS) if (c >= m) return b; return 0; };
+// guns
+const GUN = {
+  pistol: { n: 'Pistol', cost: 0, dmg: 25, rate: .17, mag: 12, rl: 1.45, hip: .016, ads: .003, rec: .012, far: 110, z: 1.25, d: 'Always with you. Never runs dry.' },
+  smg: { n: 'SMG', cost: 2500, dmg: 15, rate: .072, mag: 32, rl: 1.9, hip: .034, ads: .013, rec: .0068, far: 80, auto: 1, z: 1.3, d: 'Shreds up close' },
+  shotgun: { n: 'Shotgun', cost: 4000, dmg: 12, rate: .82, mag: 6, rl: 2.7, hip: .062, ads: .046, rec: .05, far: 42, pel: 9, z: 1.2, d: 'One blast indoors' },
+  rifle: { n: 'Rifle', cost: 8000, dmg: 23, rate: .098, mag: 30, rl: 2.2, hip: .026, ads: .0042, rec: .0085, far: 170, auto: 1, z: 1.6, d: 'Good at everything' },
+  sniper: { n: 'Sniper', cost: 10000, dmg: 88, rate: 1.25, mag: 5, rl: 2.9, hip: .07, ads: .0003, rec: .055, far: 330, z: 4.2, d: 'Rooftops love it' }
+};
+const SPARE = 5; // spare magazines
+// upgrades, kept between visits
 const UPS = [
-  { n: 'Sneakers', d: 'Run faster' }, { n: 'Duffel', d: 'Heavy bag, light feet' }, { n: 'Magnet', d: 'Longer reach' },
-  { n: 'Blaster', d: 'Faster, harder' }, { n: 'Luck', d: 'Pickups pay more' }, { n: 'Invest', d: 'Cash every second' }];
-const INCOME = [0, 8, 24, 60, 140];
-const BONUS = [[20000, .75], [10000, .4], [5000, .2], [2500, .1]];
+  { n: 'Sneakers', d: 'Run faster' }, { n: 'Duffel', d: 'Heavy bag, light feet' }, { n: 'Armor', d: 'Hits hurt less' },
+  { n: 'Gunsmith', d: 'More damage, quicker reload' }, { n: 'Luck', d: 'Pickups pay more' }, { n: 'Business', d: 'Cash in the bank every second' }];
+const COST = [1500, 5000, 14000, 35000];
+const INCOME = [0, 3, 8, 20, 45];
 const EVENTS = [
-  { t: 40, n: 'Money rain', d: 'Get to the plaza', k: 'rain' },
-  { t: 80, n: 'The Vault is open', d: 'Gold in the middle. 22 seconds.', k: 'vault' },
-  { t: 125, n: 'Gold rush', d: 'Street cash turns to gold for 20 seconds', k: 'rush' },
-  { t: 165, n: 'The Vault is open', d: 'Gold in the middle. 22 seconds.', k: 'vault' },
-  { t: 205, n: 'Money rain', d: 'Get to the plaza', k: 'rain' },
-  { t: 240, n: 'Night rush', d: 'Everything pays double until the end', k: 'night' },
-  { t: 262, n: 'Last Vault', d: 'Double gold. Then get to a bank.', k: 'vault' }];
-const vaultOpenAt = t => EVENTS.some(e => e.k === 'vault' && t >= e.t && t < e.t + 22);
-const rushAt = t => t >= 125 && t < 145;
-const nightMul = t => t >= 240 ? 2 : 1;
-const hotBank = t => Math.floor(t / 45) % 4;
-const HATS = [['None', 1], ['Cap', 1], ['Beanie', 2], ['Party', 3], ['Cowboy', 4], ['Top hat', 6], ['Halo', 9], ['Gold crown', 13]];
-const SKINS = [['Classic', 1, 0xf4efe2, 0xff5a4e], ['Flamingo', 2, 0xff8fae, 0xffffff], ['Midnight', 4, 0x20264a, 0x35e0d0], ['Chrome', 7, 0xdfe6ee, 0x2b2f3c], ['Solid gold', 11, 0xffc23a, 0xfff2c0]];
+  { t: 50, n: 'Money rain', d: 'Get to the plaza', k: 'rain' },
+  { t: 110, n: 'The Vault is open', s: 'Vault opens', d: 'Gold in the middle. 25 seconds.', k: 'vault' },
+  { t: 190, n: 'Gold rush', d: 'Street coins turn to gold for 25 seconds', k: 'rush' },
+  { t: 250, n: 'The Vault is open', s: 'Vault opens', d: 'Gold in the middle. 25 seconds.', k: 'vault' },
+  { t: 320, n: 'Money rain', d: 'Get to the plaza', k: 'rain' },
+  { t: 390, n: 'The Vault is open', s: 'Vault opens', d: 'Gold in the middle. 25 seconds.', k: 'vault' },
+  { t: 465, n: 'Night rush', d: 'Everything you grab pays double', k: 'night' },
+  { t: 505, n: 'Last Vault', s: 'Vault opens for the last time', d: 'Grab it, then run for an extraction', k: 'vault' }];
+const VOPEN = 25, vaultOpenAt = t => EVENTS.some(e => e.k === 'vault' && t >= e.t && t < e.t + VOPEN);
+const rushAt = t => t >= 190 && t < 215;
+const nightMul = t => t >= 465 ? 2 : 1;
+const LAST = 75; // the final minute or so: exits reopen fast
+const SKINS = [['Factory', 1, 0xf4efe2, 0xff5a4e], ['Rosso', 2, 0xb02a34, 0x2a2c30], ['Midnight', 4, 0x26305e, 0x15181f], ['Chrome', 7, 0xdfe6ee, 0x9aa2ac], ['Solid gold', 11, 0xffc23a, 0xe8b04a]];
+const LOOKS = [['Vic', 0], ['Dex', 1], ['Boone', 2], ['Mara', 3], ['Hank', 4], ['Sterling', 5], ['Ivy', 7], ['Marcus', 8], ['Roxy', 9]];
 
 // ---- saved progress (this browser only) ----
-const save = Object.assign({ name: '', hat: 1, skin: 0, xp: 0, life: 0, best: 0, rounds: 0, wins: 0, sens: 1, fov: 80, vol: .8, mus: .45, qual: 'auto', bots: true }, (() => { try { return JSON.parse(localStorage.getItem('fatstacks') || '{}'); } catch { return {}; } })());
+const save = Object.assign({ name: '', look: 0, skin: 0, xp: 0, life: 0, best: 0, rounds: 0, wins: 0, sens: 1, fov: 80, vol: .8, mus: .35, qual: 'auto', chat: true, bank: 0, guns: 1, gun: 0, up: [0, 0, 0, 0, 0, 0] }, (() => { try { return JSON.parse(localStorage.getItem('fatstacks') || '{}'); } catch { return {}; } })());
+{ const n = (v, a, b, d) => Number.isFinite(v) ? clamp(v, a, b) : d; save.bank = Math.floor(n(save.bank, 0, 1e12, 0)); save.guns = n(save.guns, 1, 31, 1) | 1; save.gun = n(save.gun, 0, 4, 0) | 0; save.look = n(save.look, 0, LOOKS.length - 1, 0) | 0; save.skin = n(save.skin, 0, SKINS.length - 1, 0) | 0; save.up = Array.from({ length: 6 }, (_, i) => n(save.up?.[i], 0, 4, 0) | 0); save.name = String(save.name || '').slice(0, 14); }
 const persist = () => { try { localStorage.setItem('fatstacks', JSON.stringify(save)); } catch {} };
 const levelOf = xp => 1 + Math.floor(Math.sqrt(xp / 400));
 const xpAt = l => (l - 1) ** 2 * 400;
