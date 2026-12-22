@@ -62,12 +62,22 @@ float sunShade(){return 1.;}
 #endif
 vec3 giAt(vec3 p){return texture(uGI,vec3((p.x+160.)/320.,clamp(p.y/30.,.03,.98),(p.z+160.)/320.)).rgb;}`;
 const LFB = (() => { const s = THREE.ShaderChunk.lights_fragment_begin, a = s.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'), b = s.indexOf('#if ( NUM_RECT_AREA_LIGHTS > 0 )'); return s.slice(0, a) + `#if (NUM_DIR_LIGHTS>0)&&defined(RE_Direct)
-{DirectionalLight dl=directionalLights[0];getDirectionalLightInfo(dl,directLight);if(receiveShadow&&dot(geometryNormal,directLight.direction)>-.4)directLight.color*=sunShade();RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);}
+{DirectionalLight dl=directionalLights[0];getDirectionalLightInfo(dl,directLight);if(receiveShadow&&dot(geometryNormal,directLight.direction)>-.4)directLight.color*=sunShade();RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
+#ifdef LEAF
+reflectedLight.directDiffuse+=directLight.color*diffuseColor.rgb*vec3(.92,.98,.34)*(.05+.26*max(dot(-geometryNormal,directLight.direction),0.)+.20*pow(max(dot(-geometryViewDir,directLight.direction),0.),4.));
+#endif
+}
 #endif
 ` + s.slice(b); })();
+const SKYUV = 'vec2 skyUV(vec3 d){return vec2(atan(d.z,d.x)/6.2831853+.5,sqrt(clamp(d.y,0.,1.)));}';
+const SKYPARS = `uniform sampler2D uSkA,uSkB;uniform float uSkM;${SKYUV}vec3 skyAt(vec3 d){vec2 u=skyUV(d);u.y=clamp(u.y,.002,.996);return mix(textureLod(uSkA,u,0.).rgb,textureLod(uSkB,u,0.).rgb,uSkM);}`;
+// what a pane of glass shows: walk along the reflected ray until it meets a building or the ground, else the real sky
+const MIRROR = SKYPARS + `vec3 giAt(vec3 p);
+vec3 mirror(vec3 p,vec3 r){float t=1.4,h=0.;vec3 q=p;for(int i=0;i<${LOWQ ? 5 : 13};i++){q=p+r*t;if(q.y>46.||abs(q.x)>158.||abs(q.z)>158.)break;if(q.y<.1){h=2.;break;}if(volAt(vec3(q.x,min(q.y,28.),q.z)).a<.013){h=1.;break;}t*=1.38;}
+ vec3 c=min(skyAt(normalize(vec3(r.x,abs(r.y)+.015,r.z))),vec3(9.));if(h>.5){vec3 b=p+r*t*.78;b.y=clamp(b.y,.8,28.);vec4 v=volAt(b);vec3 up=skyAt(vec3(.2,.97,.1));vec3 e=(giAt(b)*1.6+v.rgb*3.14*uNight+up*v.a*2.6)/3.14;float a=texture2D(uNoise,vec2(q.x+q.z,q.y*1.6)*.021).r,w=step(.42,fract((q.x+q.z)*.42))*step(.4,fract(q.y*.303));c=e*(h>1.5?vec3(.16,.16,.17):mix(vec3(.34,.29,.25)*(.6+.7*a),vec3(.10,.12,.14),w*.8));}return c;}`;
 function patch(m, o = {}) { // o: ground, room, macro, glsl hooks
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uVol: U.vol, uNight: U.night, uTime: U.time, uWet: U.wet, uNoise: U.noise, uFr: U.fr, uGI: U.gi, uGK: U.gk, uMB: U.mb, ...(o.room ? { uRL: U.rl, uRC: U.rc } : {}), ...(o.dyn ? { uKL: U.kl, uKC: U.kc, uKD: U.kd } : {}), ...(o.uniforms || {}) });
+    Object.assign(s.uniforms, { uVol: U.vol, uNight: U.night, uTime: U.time, uWet: U.wet, uNoise: U.noise, uFr: U.fr, uGI: U.gi, uGK: U.gk, uMB: U.mb, ...(o.room ? { uRL: U.rl, uRC: U.rc } : {}), ...(o.dyn ? { uKL: U.kl, uKC: U.kc, uKD: U.kd } : {}), ...(typeof o.uniforms === 'function' ? o.uniforms() : o.uniforms || {}) });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP,vWN;uniform float uTime;' + (o.vpars || '')).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (o.vert || ''))
       .replace('#include <project_vertex>', `#include <project_vertex>
       {vec4 w_=vec4(transformed,1.);vec3 n_=objectNormal;
@@ -79,7 +89,7 @@ function patch(m, o = {}) { // o: ground, room, macro, glsl hooks
     let f = s.fragmentShader; const ch = THREE.ShaderChunk;
     f = f.replace('#include <common>', `#include <common>\nvarying vec3 vWP,vWN;uniform float uMB;${VOLGL}${o.room ? `uniform vec4 uRL[${RLN}];uniform vec3 uRC[${RLN}];` : ''}${o.dyn ? 'uniform vec4 uKL[4];uniform vec3 uKC[4];uniform float uKD;' : ''}${o.fpars || ''}`)
       .replace('#include <lights_pars_begin>', '#include <lights_pars_begin>\n').replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n' + SUNGL).replace('#include <lights_fragment_begin>', LFB)
-      .replace('#include <map_fragment>', ch.map_fragment.replace('texture2D( map, vMapUv )', 'texture2D( map, vMapUv, uMB )') + '\n' + (o.macro ? `{vec2 q=abs(vWN.y)>.6?vWP.xz:vec2(vWP.x+vWP.z,vWP.y);float a=texture2D(uNoise,q*vec2(.037,.029)).r,b=texture2D(uNoise,q*vec2(.21,.043)).g;diffuseColor.rgb*=mix(1.,(.62+.76*a)*(.8+.4*b),${o.macro.toFixed(2)});}` : '') + (o.color || ''))
+      .replace('#include <map_fragment>', ch.map_fragment.replace('texture2D( map, vMapUv )', 'texture2D( map, vMapUv, uMB )') + '\n' + (o.macro ? `{vec2 q=abs(vWN.y)>.6?vWP.xz:vec2(vWP.x+vWP.z,vWP.y);float a=texture2D(uNoise,q*vec2(.037,.029)).r,b=texture2D(uNoise,q*vec2(.21,.043)).g;diffuseColor.rgb*=mix(1.,(.62+.76*a)*(.8+.4*b),${o.macro.toFixed(2)});if(abs(vWN.y)<.4){float s=texture2D(uNoise,q*vec2(.31,.011)+.2).g,s2=texture2D(uNoise,q*vec2(.055,.017)).r,g=smoothstep(.5,.78,s*.55+s2*.5)*.42+(1.-smoothstep(.1,1.5+s*1.4,vWP.y))*.34;diffuseColor.rgb*=mix(vec3(1.),vec3(.50,.46,.41),g*${Math.min(1, o.macro * 1.3).toFixed(2)});}}` : '') + (o.color || ''))
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor=roughness;float isM=0.;
       #ifdef USE_NORMALMAP
       vec4 tN=texture2D(normalMap,vNormalMapUv,uMB);isM=step(.5,tN.b);roughnessFactor*=clamp(isM>.5?(tN.b-.53)/.47:tN.b/.47,0.,1.);
@@ -89,6 +99,7 @@ function patch(m, o = {}) { // o: ground, room, macro, glsl hooks
       .replace('#include <normal_fragment_maps>', ch.normal_fragment_maps.replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `vec3 mapN=vec3(tN.xy*2.-1.,0.);mapN.z=sqrt(max(.04,1.-dot(mapN.xy,mapN.xy)));${o.ground ? 'mapN.xy*=1.-pud*.97;' : ''}`) + '\n' + (o.norm || ''))
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (o.emis || ''))
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n' + (o.phys || ''))
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + (o.end || ''))
       .replace('#include <lights_fragment_maps>', ch.lights_fragment_maps + `
       {vec3 wn=inverseTransformDirection(geometryNormal,viewMatrix);vec4 v_=volAt(vWP+normalize(vWN)*.7+wn*.8);float in_=1.-smoothstep(.0,.05,v_.a);
       ${o.room ? `iblIrradiance*=.35;
@@ -156,7 +167,7 @@ const propParts = id => propGeo[id] ||= (() => { // most scans are off-centre, s
   const L = propFile.meta[id].map(P => ({ ...P, geo: unpack(propFile, P.geo) })); if (/^(pistol|rifle|sport|cagelight|chandelier|cctv)$/.test(id)) return L; let a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (const P of L) for (let i = 0; i < 3; i++) { a[i] = Math.min(a[i], P.geo.attributes.position.array.reduce((m, v, k) => k % 3 === i && v < m ? v : m, 1e9)); b[i] = Math.max(b[i], P.geo.attributes.position.array.reduce((m, v, k) => k % 3 === i && v > m ? v : m, -1e9)); }
   const k = id === 'phone' ? 2.15 / (b[1] - a[1]) : 1; for (const P of L) P.geo.translate(-(a[0] + b[0]) / 2, -a[1], -(a[2] + b[2]) / 2).scale(k, k, k); return L; })();
 const prop = (id, x, y, z, ry = 0, s = 1, o = {}) => { (propInst[id + (o.room ? '|r' : '')] ||= []).push({ x, y, z, ry, s, rx: o.rx || 0, rz: o.rz || 0 }); if (o.w) { const q = Math.abs(Math.sin(ry)) > .7; solid(x, y, z, q ? o.d || o.w : o.w, o.h || 1, q ? o.w : o.d || o.w); } };
-const PSH = new Set(['lamp', 'bench', 'cart', 'tableset', 'phone', 'dumpster', 'hydrant', 'can', 'ccar', 'barrier', 'ubox1', 'ubox2', 'bag', 'barrel', 'wcrate', 'pcrate']); const PFAR = { lamp: 130, bench: 60, manhole: 40, bag: 45, can: 60, hydrant: 50, ac: 75, ccar: 170, dumpster: 90, cart: 90, barrier: 80, plamp: 45, pbox: 40, bottles: 30 };
+const PSH = new Set(['lamp', 'bench', 'cart', 'tableset', 'phone', 'dumpster', 'hydrant', 'can', 'ccar', 'barrier', 'ubox1', 'ubox2', 'bag', 'barrel', 'wcrate', 'pcrate']); const PFAR = { lamp: 130, bench: 60, manhole: 40, bag: 45, can: 60, hydrant: 50, ac: 75, ccar: 170, dumpster: 90, cart: 90, barrier: 80, plamp: 45, pbox: 40, bottles: 34, tv: 34, boombox: 34, plant: 40, planter: 40, stool: 34, barstool: 34, lounge: 36, armchair: 36, frame: 34, toolchest: 34, shutter: 90, shutterg: 90, cctv: 40, gcrate: 34, pcrate: 40 };
 function lodGeo(g, cell) { // lighter copy for a distance: vertices in the same small cell that face the same way become one
   const P = g.attributes.position, N = g.attributes.normal, T = g.attributes.uv, K = g.attributes.color, ix = g.index?.array, n = ix ? ix.length : P.count, id = new Map(), rm = new Int32Array(P.count).fill(-1), acc = []; for (let i = 0; i < P.count; i++) { const nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i), ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz), f = ax > ay && ax > az ? (nx > 0 ? 0 : 1) : ay > az ? (ny > 0 ? 2 : 3) : nz > 0 ? 4 : 5, k = ((Math.round(P.getX(i) / cell) + 1024) * 2048 + Math.round(P.getY(i) / cell) + 1024) * 2048 + Math.round(P.getZ(i) / cell) + 1024, q = k * 6 + f; let j = id.get(q); if (j === undefined) { j = acc.length; id.set(q, j); acc.push([0, 0, 0, 0, 0, 0, T ? T.getX(i) : 0, T ? T.getY(i) : 0, 0, 0, 0, 0]); } const a = acc[j]; a[0] += P.getX(i); a[1] += P.getY(i); a[2] += P.getZ(i); a[3] += nx; a[4] += ny; a[5] += nz; if (K) { a[8] += K.getX(i); a[9] += K.getY(i); a[10] += K.getZ(i); } a[11]++; rm[i] = j; }
   const I = [], G2 = new THREE.BufferGeometry(), grp = g.groups?.length ? g.groups : [{ start: 0, count: n, materialIndex: 0 }]; for (const r of grp) { const s = I.length; for (let i = r.start; i < Math.min(n, r.start + r.count); i += 3) { const a = rm[ix ? ix[i] : i], b = rm[ix ? ix[i + 1] : i + 1], c = rm[ix ? ix[i + 2] : i + 2]; if (a !== b && b !== c && a !== c) I.push(a, b, c); } if (g.groups?.length) G2.addGroup(s, I.length - s, r.materialIndex); }

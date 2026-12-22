@@ -3,8 +3,6 @@
 const sun = new THREE.DirectionalLight(0xffffff, 4); scene.add(sun, sun.target); sun.castShadow = true; { const s = sun.shadow; s.mapSize.setScalar(LOWQ ? 2048 : 4096); const c = s.camera; c.left = c.bottom = -NEARW / 2; c.right = c.top = NEARW / 2; c.near = 1; c.far = 260; s.bias = 0; s.normalBias = .035; }
 const sunF = new THREE.DirectionalLight(0xffffff, 0); scene.add(sunF, sunF.target); sunF.castShadow = true; { const s = sunF.shadow, c = s.camera; s.mapSize.setScalar(LOWQ ? 2048 : 4096); c.left = c.bottom = -FARW / 2; c.right = c.top = FARW / 2; c.near = 1; c.far = 700; s.bias = 0; s.normalBias = .16; s.autoUpdate = false; }
 const SK = { sun: { value: V(0, 1, 0) }, moon: { value: V(.5, .62, -.6).normalize() }, sunC: { value: C(1) }, night: U.night, time: { value: 0 }, noise: { value: noiseT }, a: { value: null }, b: { value: null }, mix: { value: 0 } };
-const SKYUV = 'vec2 skyUV(vec3 d){return vec2(atan(d.z,d.x)/6.2831853+.5,sqrt(clamp(d.y,0.,1.)));}';
-const SKYPARS = `uniform sampler2D uSkA,uSkB;uniform float uSkM;${SKYUV}vec3 skyAt(vec3 d){vec2 u=skyUV(d);u.y=clamp(u.y,.002,.996);return mix(texture2D(uSkA,u).rgb,texture2D(uSkB,u).rgb,uSkM);}`;
 const skyUni = { uSkA: SK.a, uSkB: SK.b, uSkM: SK.mix };
 const airRT = new THREE.WebGLRenderTarget(128, 32, { type: THREE.HalfFloatType, depthBuffer: false }); airRT.texture.wrapS = THREE.RepeatWrapping; let airAt = 0; // the same sky without clouds: the colour distance fades to
 const skyRT = [0, 1].map(() => { const t = new THREE.WebGLRenderTarget(LOWQ ? 1536 : 3072, LOWQ ? 384 : 768, { type: THREE.HalfFloatType, depthBuffer: false }); t.texture.wrapS = THREE.RepeatWrapping; return t; });
