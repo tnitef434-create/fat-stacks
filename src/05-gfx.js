@@ -46,10 +46,11 @@ const glowTex = tex(128, 128, (g, w) => { const r = g.createRadialGradient(w / 2
 // ---------- one lighting patch for every surface ----------
 // uVol is a 3D texture of the whole district: rgb = light from lamps, signs and shop fronts, a = how much sky a spot can see.
 const HALF = 160, VN = [200, 20, 200], VS = [320, 30, 320], RLN = 14;
-const U = { vol: { value: null }, night: { value: 0 }, time: { value: 0 }, wet: { value: 1 }, noise: { value: noiseT }, rl: { value: Array.from({ length: RLN }, () => new THREE.Vector4(0, -99, 0, 1)) }, rc: { value: Array.from({ length: RLN }, () => V(0, 0, 0)) }, kl: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -99, 0, 0)) }, kc: { value: Array.from({ length: 4 }, () => V(0, 0, 0)) }, kd: { value: .3 }, fr: { value: 0 }, gi: { value: null }, gk: { value: 1 }, mb: { value: -.5 } };
-const VOLGL = `uniform highp sampler3D uVol;uniform sampler2D uNoise;uniform float uNight,uTime,uWet;
+const U = { vol: { value: null }, night: { value: 0 }, time: { value: 0 }, wet: { value: 1 }, noise: { value: noiseT }, rl: { value: Array.from({ length: RLN }, () => new THREE.Vector4(0, -99, 0, 1)) }, rc: { value: Array.from({ length: RLN }, () => V(0, 0, 0)) }, kl: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -99, 0, 0)) }, kc: { value: Array.from({ length: 4 }, () => V(0, 0, 0)) }, kd: { value: .3 }, fr: { value: 0 }, gi: { value: null }, gk: { value: 1 }, rain: { value: 0 }, flash: { value: 0 }, mb: { value: -.5 } };
+const VOLGL = `uniform highp sampler3D uVol;uniform sampler2D uNoise;uniform float uNight,uTime,uWet,uRain;
 vec4 volAt(vec3 p){vec4 v=texture(uVol,vec3((p.x+160.)/320.,p.y/30.,(p.z+160.)/320.));v.rgb=v.rgb*v.rgb*9.;v.rgb=mix(v.rgb,vec3(dot(v.rgb,vec3(.3,.55,.15))),.3);return v;}
-float puddle(vec2 p){float a=texture2D(uNoise,p*.021).r*.7+texture2D(uNoise,p*.083+.37).r*.3;return smoothstep(.56,.66,a)*uWet;}`;
+float puddle(vec2 p){float a=texture2D(uNoise,p*.021).r*.7+texture2D(uNoise,p*.083+.37).r*.3;return smoothstep(.56,.66,a)*uWet;}
+vec2 rip(vec2 p){vec2 g=vec2(0.);for(int k=0;k<2;k++){vec2 q=p*(k==0?2.7:4.3)+float(k)*7.31,i=floor(q),f=fract(q)-.5;vec3 h=fract(sin(vec3(dot(i,vec2(127.1,311.7)),dot(i,vec2(269.5,183.3)),dot(i,vec2(419.2,371.9))))*43758.5453);vec2 e=f-(h.xy-.5)*.5;float a=fract(uTime*1.25+h.z),d=length(e),r=d-a*.42;g+=e/max(d,.01)*sin(r*62.)*smoothstep(.10,0.,abs(r))*(1.-a)*step(h.x*.9,uRain);}return g;}`;
 // Sunlight: a fine shadow map around you, a wide one over the whole city, both softer the further the shadow falls.
 const SHQ = LOWQ ? [4, 6, 3, 4] : [7, 12, 5, 9], NEARW = 58, FARW = 430, SUNGL = `uniform float uFr;uniform highp sampler3D uGI;uniform float uGK;
 float ign_(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
@@ -77,7 +78,7 @@ vec3 mirror(vec3 p,vec3 r){float t=1.4,h=0.;vec3 q=p;for(int i=0;i<${LOWQ ? 5 : 
  vec3 c=min(skyAt(normalize(vec3(r.x,abs(r.y)+.015,r.z))),vec3(9.));if(h>.5){vec3 b=p+r*t*.78;b.y=clamp(b.y,.8,28.);vec4 v=volAt(b);vec3 up=skyAt(vec3(.2,.97,.1));vec3 e=(giAt(b)*1.6+v.rgb*3.14*uNight+up*v.a*2.6)/3.14;float a=texture2D(uNoise,vec2(q.x+q.z,q.y*1.6)*.021).r,w=step(.42,fract((q.x+q.z)*.42))*step(.4,fract(q.y*.303));c=e*(h>1.5?vec3(.16,.16,.17):mix(vec3(.34,.29,.25)*(.6+.7*a),vec3(.10,.12,.14),w*.8));}return c;}`;
 function patch(m, o = {}) { // o: ground, room, macro, glsl hooks
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uVol: U.vol, uNight: U.night, uTime: U.time, uWet: U.wet, uNoise: U.noise, uFr: U.fr, uGI: U.gi, uGK: U.gk, uMB: U.mb, ...(o.room ? { uRL: U.rl, uRC: U.rc } : {}), ...(o.dyn ? { uKL: U.kl, uKC: U.kc, uKD: U.kd } : {}), ...(typeof o.uniforms === 'function' ? o.uniforms() : o.uniforms || {}) });
+    Object.assign(s.uniforms, { uVol: U.vol, uNight: U.night, uTime: U.time, uWet: U.wet, uRain: U.rain, uNoise: U.noise, uFr: U.fr, uGI: U.gi, uGK: U.gk, uMB: U.mb, ...(o.room ? { uRL: U.rl, uRC: U.rc } : {}), ...(o.dyn ? { uKL: U.kl, uKC: U.kc, uKD: U.kd } : {}), ...(typeof o.uniforms === 'function' ? o.uniforms() : o.uniforms || {}) });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP,vWN;uniform float uTime;' + (o.vpars || '')).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (o.vert || ''))
       .replace('#include <project_vertex>', `#include <project_vertex>
       {vec4 w_=vec4(transformed,1.);vec3 n_=objectNormal;
@@ -96,7 +97,7 @@ function patch(m, o = {}) { // o: ground, room, macro, glsl hooks
       #endif
       ${o.ground ? 'float pud=puddle(vWP.xz)*smoothstep(.7,.95,vWN.y);diffuseColor.rgb*=mix(1.,.5,max(pud,.35*uWet));roughnessFactor=mix(roughnessFactor*mix(1.,.8,uWet),.045,pud);' : ''}${o.rough || ''}`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=max(metalness,isM);')
-      .replace('#include <normal_fragment_maps>', ch.normal_fragment_maps.replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `vec3 mapN=vec3(tN.xy*2.-1.,0.);mapN.z=sqrt(max(.04,1.-dot(mapN.xy,mapN.xy)));${o.ground ? 'mapN.xy*=1.-pud*.97;' : ''}`) + '\n' + (o.norm || ''))
+      .replace('#include <normal_fragment_maps>', ch.normal_fragment_maps.replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `vec3 mapN=vec3(tN.xy*2.-1.,0.);mapN.z=sqrt(max(.04,1.-dot(mapN.xy,mapN.xy)));${o.ground ? 'mapN.xy*=1.-pud*.97;' : ''}`) + '\n' + (o.ground ? 'if(uRain>.01&&vWN.y>.7){float rd=length(vViewPosition);if(rd<30.){vec2 rg=rip(vWP.xz)*(.18+.5*pud)*smoothstep(30.,8.,rd)*smoothstep(.10,.3,volAt(vWP+vec3(0.,1.2,0.)).a);normal=normalize(normal+(viewMatrix*vec4(rg.x,0.,rg.y,0.)).xyz);}}' : '') + (o.norm || ''))
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (o.emis || ''))
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n' + (o.phys || ''))
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + (o.end || ''))
