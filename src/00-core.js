@@ -68,7 +68,7 @@ const SKINS = [['Factory', 1, 0xf4efe2, 0xff5a4e], ['Rosso', 2, 0xb02a34, 0x2a2c
 const LOOKS = [['Vic', 0], ['Dex', 1], ['Boone', 2], ['Mara', 3], ['Hank', 4], ['Sterling', 5], ['Ivy', 7], ['Marcus', 8], ['Roxy', 9]];
 
 // ---- saved progress (this browser only) ----
-const save = Object.assign({ name: '', look: 0, skin: 0, xp: 0, life: 0, best: 0, rounds: 0, wins: 0, sens: 1, fov: 80, vol: .8, mus: .35, qual: 'auto', chat: true, bank: 0, guns: 1, gun: 0, up: [0, 0, 0, 0, 0, 0] }, (() => { try { return JSON.parse(localStorage.getItem('fatstacks') || '{}'); } catch { return {}; } })());
+const save = Object.assign({ name: '', look: 0, skin: 0, xp: 0, life: 0, best: 0, rounds: 0, wins: 0, sens: 1, fov: 80, vol: .8, mus: .35, qual: 'auto', chat: true, bank: 0, guns: 1, gun: 0, up: [0, 0, 0, 0, 0, 0], sup: 0, sil: 1 }, (() => { try { return JSON.parse(localStorage.getItem('fatstacks') || '{}'); } catch { return {}; } })());
 { const n = (v, a, b, d) => Number.isFinite(v) ? clamp(v, a, b) : d; save.bank = Math.floor(n(save.bank, 0, 1e12, 0)); save.guns = n(save.guns, 1, 31, 1) | 1; save.gun = n(save.gun, 0, 4, 0) | 0; save.look = n(save.look, 0, LOOKS.length - 1, 0) | 0; save.skin = n(save.skin, 0, SKINS.length - 1, 0) | 0; save.up = Array.from({ length: 6 }, (_, i) => n(save.up?.[i], 0, 4, 0) | 0); save.name = String(save.name || '').slice(0, 14); }
 const persist = () => { try { localStorage.setItem('fatstacks', JSON.stringify(save)); } catch {} };
 const levelOf = xp => 1 + Math.floor(Math.sqrt(xp / 400));
