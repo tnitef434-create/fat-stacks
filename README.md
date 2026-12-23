@@ -8,7 +8,7 @@ Grab cash, crack safes, rob the armored truck, clear out the Vault. Money in you
 
 - **Public server.** Press Play and you land on P1. If P1 is full you go to P2, and so on. Private rooms work too: open one and send the link.
 - **20 seats.** 18 for people, 2 always filled by bots. Bots loot, shop, shoot and extract like players do.
-- **Three extraction points.** Helipad, rail yard and dock.
+- **Three extraction points.** Helipad, rail yard and dock. Each getaway is filmed: you run for the helicopter, jump a moving freight train or take the wheel of a speedboat while the police arrive too late.
 - **The street fights back.** Trees splinter, car windows shatter and alarms go off, hydrants burst, street lamps go dark, and red fuel barrels, gas pumps and shot-up cars explode. Everyone on the server sees the same damage, and it is put right after a while or at the next round.
 - **Fountain Park.** A stone fountain among cherry blossom, flower beds and rose arches. People read, nap, picnic, juggle and play guitar there, run when shots are fired, and open umbrellas in the rain.
 - **Safehouses.** Spend banked money on weapons and upgrades. They stay with you between visits.
@@ -17,7 +17,7 @@ Grab cash, crack safes, rob the armored truck, clear out the Vault. Money in you
 ## How it runs
 There is no game server. The first player on a server hosts it from their browser, and someone else takes over if they leave. The page comes from GitHub Pages, the 3D library from jsDelivr, the fonts from Google Fonts, and the free public PeerJS server introduces players to each other. Some school and work networks block direct connections; the game then plays offline with bots.
 
-It needs a desktop browser with a real graphics card for the high settings. Graphics on Auto and High aim for 60 frames a second and draw a little softer when the graphics card falls behind. Auto also lowers the detail if that is not enough. Ultra never adapts.
+It needs a desktop browser with a real graphics card for the high settings. Graphics on Auto and High aim for 60 frames a second and draw a little softer when the graphics card falls behind. On a laptop with two graphics chips, set your browser to use the fast one; the menu tells you if it is on the slow one. Auto also lowers the detail if that is not enough. Ultra never adapts.
 
 ## Change the game
 Edit files in `src/`, then run `node build.mjs`. Prices, loot values, events and round length are at the top of `src/00-core.js`. To try it locally, serve this folder with any web server and open `index.html`. Add `?solo` to play offline.

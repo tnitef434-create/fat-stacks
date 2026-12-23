@@ -12,7 +12,10 @@ scene.updateMatrixWorld = function (f) { for (const c of this.children) if (c.vi
 function packGroups(g) { if (!g.groups?.length) return g; const ix = g.index?.array, by = new Map(), out = []; for (const r of g.groups) { let a = by.get(r.materialIndex); if (!a) by.set(r.materialIndex, a = []); const n = Math.min(r.start + r.count, ix ? ix.length : g.attributes.position.count); for (let i = r.start; i < n; i++) a.push(ix ? ix[i] : i); } if (by.size === g.groups.length) return g; g.clearGroups(); for (const [m, a] of by) { g.addGroup(out.length, a.length, m); for (const i of a) out.push(i); } g.setIndex(out); return g; }
 // things on layer 1 are only seen by the sun: light stand-ins that throw the shadows of the detailed models
 { const S = renderer.shadowMap, r = S.render; S.render = (a, s, c) => { c.layers.enable(1); r.call(S, a, s, c); c.layers.disable(1); }; }
-const LOWQ = save.qual === 'low', TAU = Math.PI * 2;
+// which graphics chip did the browser give us? A laptop with two often hands out the slow one; that gets a lighter city, and the menu says how to switch
+const CHIP = (() => { try { const g = renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)); } catch { return ''; } })();
+const WEAK = !/nvidia|geforce|quadro|\brtx|\bgtx|radeon(\(tm\))? (rx|pro)|\brx ?\d{3,4}|80[56]0s|apple|arc(\(tm\))? [ab]\d{3}/i.test(CHIP) && /intel|radeon|vega|\bamd\b|adreno|mali|powervr|videocore|swiftshader|llvmpipe|basic render/i.test(CHIP);
+const LOWQ = save.qual === 'low' || WEAK && save.qual === 'auto', TAU = Math.PI * 2;
 const ASSET = location.protocol === 'file:' ? 'https://tnitef434-create.github.io/fat-stacks/assets/' : 'assets/'; // a saved copy borrows the art from the site
 
 // ---------- loading: everything waits on this list ----------

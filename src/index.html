@@ -139,6 +139,7 @@ nav button.on::before{content:"";display:inline-block;width:5px;height:.72em;bac
 .strip{display:flex;flex-wrap:wrap;gap:6px}.strip button{background:rgba(11,13,17,.66);padding:9px 17px;font-size:21px;font-weight:700;color:var(--dim);transition:background .12s,color .12s}.strip button:hover{color:var(--ink);background:rgba(40,42,48,.8)}
 .strip .on{background:var(--ink)!important;color:#14161a!important}.strip :disabled{color:#827c71;cursor:not-allowed}.strip small{font-size:15px;font-weight:600;margin-left:8px}
 #pGuns{display:grid;gap:14px;max-width:760px}#gname{font:400 46px/1 Limelight,Georgia,serif;text-shadow:0 2px 14px #000}#ginfo{font-size:20px;text-shadow:0 1px 6px #000}
+#slow{margin-top:14px;max-width:460px;padding:10px 14px;background:rgba(11,13,17,.8);border-left:3px solid var(--gold);font-size:14px;line-height:1.45}#slow summary{cursor:pointer}#slow summary::after{content:' How to fix it';color:var(--gold);white-space:nowrap}#slow[open] summary::after{content:''}#slow p{margin:8px 0 0}
 .set{display:grid;gap:12px;width:min(560px,90vw);background:rgba(11,13,17,.8);padding:22px 26px}
 .set label,.set .l{display:grid;grid-template-columns:130px 1fr 52px;gap:14px;align-items:center}
 .set input[type=range]{accent-color:var(--gold);width:100%}.seg{display:flex;gap:4px;grid-column:2/4}.seg button{padding:5px 13px;background:rgba(243,238,227,.1)}.seg .on{background:var(--ink);color:#14161a}
@@ -148,6 +149,7 @@ nav button.on::before{content:"";display:inline-block;width:5px;height:.72em;bac
 #end{pointer-events:none;align-content:end;justify-items:start;padding:clamp(20px,5vh,54px) clamp(24px,5vw,90px);background:linear-gradient(90deg,rgba(7,8,11,.8),transparent 58%)}
 #end .tbl{width:min(560px,46vw);grid-template-columns:34px 1.4fr 1.6fr auto}#end .xp{height:5px;width:min(560px,46vw);background:var(--line);margin:14px 0 6px}#endBar{height:100%;background:var(--gold);transition:width 1.4s cubic-bezier(.2,.7,.2,1)}
 #endN{margin-top:10px;font-size:22px}
+#bars,#fade{position:fixed;inset:0;pointer-events:none}#fade{background:#000;opacity:0}#bars::before,#bars::after{content:"";position:absolute;left:0;right:0;height:0;background:#000;transition:height .5s cubic-bezier(.2,.7,.2,1)}#bars::before{top:0}#bars::after{bottom:0}.film #bars::before,.film #bars::after{height:7.5vh}.film #hud>:not(#paid){display:none}.film #end{padding-bottom:calc(7.5vh + clamp(14px,3vh,34px))}
 #load{position:fixed;inset:0;background:var(--night);display:grid;place-content:center;justify-items:center;gap:22px;transition:opacity .7s;z-index:9}
 #load h1{font-size:clamp(60px,9vw,150px)}#load .t{width:300px;height:3px;background:var(--line)}#loadBar{height:100%;width:8%;background:var(--gold);transition:width .5s}#tip{color:var(--dim);font-size:20px}
 @media(max-width:1000px){#board,#goals{display:none}#use{left:auto;right:20px}#mini{width:150px;height:150px}#vit{left:186px;width:170px}#carry{font-size:46px}#menu{grid-template-columns:1fr}#panel{left:clamp(28px,4.4vw,84px)}}
@@ -190,7 +192,8 @@ nav button.on::before{content:"";display:inline-block;width:5px;height:.72em;bac
   <div id="panel">
     <div id="pPlay"><div id="how">Grab all the cash you can carry. Get to one of three extractions, hold it for 20 seconds while the alarm rings, and you leave the city with everything in your bag.</div>
       <button id="bPlay">Play<span>Public server<br>P1, 20 seats</span></button>
-      <div id="priv">Playing with friends? <input id="code" maxlength="6" placeholder="Code" aria-label="Private room code" spellcheck="false" autocomplete="off"><button class="b" id="bRoom">Open private room</button></div><div id="msg" role="status"></div></div>
+      <div id="priv">Playing with friends? <input id="code" maxlength="6" placeholder="Code" aria-label="Private room code" spellcheck="false" autocomplete="off"><button class="b" id="bRoom">Open private room</button></div><div id="msg" role="status"></div>
+      <details id="slow" hidden><summary id="slowN"></summary><p>Does your computer also have an NVIDIA or AMD graphics card? On Windows, open Settings, System, Display, Graphics. Add your browser, set it to High performance, then close every browser window and open the game again.</p></details></div>
     <div id="pWho" hidden><div class="strip" id="looks"></div></div>
     <div id="pGuns" hidden><div id="gname"></div><div id="ginfo"></div><div class="strip" id="guns"></div><div class="strip" id="skins"></div></div>
     <div id="pSet" class="set" hidden></div><a id="cred" href="https://github.com/tnitef434-create/fat-stacks/blob/main/CREDITS.md" target="_blank" rel="noopener">Credits</a>
@@ -198,6 +201,7 @@ nav button.on::before{content:"";display:inline-block;width:5px;height:.72em;bac
 </div>
 
 <div id="pause" class="scr" hidden><div><h2>Paused</h2><div id="where"></div><nav><button id="bResume">Back to the city</button><button id="bCopy">Copy invite link</button><button id="bQuit">Leave</button></nav></div><div id="pauseSet"></div></div>
+<div id="bars"></div><div id="fade"></div>
 <div id="end" class="scr" hidden><h2 id="endT"></h2><div class="tbl" id="ranks"></div><div class="xp"><div id="endBar"></div></div><div id="endXp"></div><div id="endN" class="num"></div></div>
 <div id="load"><h1>Fat Stacks</h1><div class="t"><div id="loadBar"></div></div><div id="tip">Building the city</div></div>
 <script>

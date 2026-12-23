@@ -78,6 +78,48 @@ best('smg_out','G_9',.45,.1,'magout',4); best('smg_in','G_8',.45,.12,'magin',4);
 cut('rifle_out','D_5',1.22,.6,like='magout',g=4,af='highpass=f=90'); cut('rifle_in','D_4',.95,.5,like='magin',g=4,af='highpass=f=90'); cut('rifle_rk','D_14',.5,.5,like='bolt',g=4,af='highpass=f=90')
 best('sniper_out','W_5',.4,.1,'magout',4); best('sniper_in','W_4',.45,.24,'magin',4); cut('sniper_rk','W_16',.37,1.35,like='bolt',g=5,af='highpass=f=90')
 cut('pump','O_6',1.03,.5,g=5,af='highpass=f=90'); cut('shell','O_3',1.3,.62,g=4,af='highpass=f=90'); cut('shell','O_3',6.77,.75,g=4,af='highpass=f=90'); cut('shell','O_3',11.69,.4,g=4,af='highpass=f=90'); best('dry','X_18',.12,.01,'click',6)
+# ----- built from several recordings: (file, start, seconds, speed, dB, delay, filter[, fade in])
+def mix(name,L,like=None,g=0,ch=1,kb=96,fade=None,pk=None,top=.92):
+    P=[]
+    for q in L:
+        k,at,d,r,dbl,t0,af=q[:7]; x=load(k,af); a=int(at*SR); s=x[a:a+int(d*r*SR)+2].astype(np.float64); n=int(len(s)/r)-1
+        if n<64: raise SystemExit(f'{name}: nothing at {k} {at}')
+        u=np.arange(n)*r; i=u.astype(int); f=(u-i)[:,None]; s=s[i]*(1-f)+s[np.minimum(i+1,len(s)-1)]*f; s/=loud(s)+1e-9; e=max(24,int((q[7] if len(q)>7 else .001)*SR)); s[:e]*=np.linspace(0,1,e)[:,None]; o=min(n-1,int(min(.5*d,.9)*SR)); s[-o:]*=(np.cos(np.linspace(0,np.pi,o))*.5+.5)[:,None]; P.append((int(t0*SR),s*10**(dbl/20)))
+    N=max(o+len(s) for o,s in P); y=np.zeros((N,2)); 
+    for o,s in P: y[o:o+len(s)]+=s
+    if ch==1: y=y.mean(1,keepdims=True)
+    if fade: f=int(fade*SR); y[-f:]*=(np.cos(np.linspace(0,np.pi,f))*.5+.5)[:,None]
+    y=drive(y,pk) if pk else limit(y*10**((lev[like or name]+g)/20)/loud(y),top); kb=max(kb,96) if ch==1 else 160; v=cnt.get(name,0); cnt[name]=v+1; out.append((name,v,'',y,kb,len(y)/SR)); print(f'mix  {name:10}{v} {len(y)/SR:4.2f}s peak {np.abs(y).max():.2f}')
+H=lambda f:f'highpass=f={f}'
+# explosion: the crack, a slowed gun for the body, thunder for the roll, metal and glass coming down
+for a,(k,t,g1) in enumerate((('W_24P',.75,'O_17P'),('O_17P',.69,'W_24P'),('W_24P',5.37,'O_17P'))):
+    mix('boom',[(k,t,1.1,.62,0,0,'highpass=f=28'),(g1,.69 if g1=='O_17P' else .75,2.2,.34,2,.004,'highpass=f=24,lowpass=f=1400'),('R30-28',.56,3.6,.72,-3,.02,'highpass=f=28,lowpass=f=5200'),('R29-28',1.25,2.0,.9,-13,.35+a*.05,H(180)),('R28-10',9.27+a*3.34,1.1,.8,-20,.55,H(600))],pk=.96,ch=2,fade=1.6)
+# a bullet meets a body, a wall, wood
+for t,c in ((7.73,6.92),(9.30,4.39),(10.95,3.48)): mix('flesh',[('R28-56',t,.20,1.25,0,0,'highpass=f=70,lowpass=f=3800'),('R17-26',.6,.12,.8,-9,.004,H(300)),('R21-42',c,.16,1.6,-8,.0,H(160))])
+for t,p in ((12.72,1.3),(3.29,1.15),(6.69,1.45),(15.48,1.05)): mix('stone',[('R27-17',t,.20,p,0,0,H(160)),('R16-35',.69,.05,1.7,-12,0,H(900)),('R17-48',9.42,.16,1.2,-15,.03,H(1800))])
+for t,c in ((3.66,.25),(22.52,.6),(13.24,.4)): mix('timber',[('R17-48',t,.3,.55,0,0,'highpass=f=200,lowpass=f=6500'),('R28-56',10.95,.14,1.5,-3,0,H(110)),('R17-48',10.41+c,.4,.7,-10,.05,H(500))])
+# what you hear when you hit or finish someone: short, dry and close
+mix('hit',[('X_23',.925,.06,.8,0,0,H(500)),('R28-56',12.48,.08,1.7,-4,0,'highpass=f=110,lowpass=f=2500')])
+mix('kill',[('R16-35',1.80,.34,.8,0,0,H(80)),('R28-56',7.73,.30,.9,1,0,'highpass=f=50,lowpass=f=1600'),('X_23',.925,.06,.7,-4,0,H(500)),('R16-31',.34,.40,.6,-12,.05,H(300))],fade=.2)
+mix('down',[('R28-56',9.30,.55,.6,0,0,'highpass=f=34,lowpass=f=1500'),('R21-42',18.96,.7,.8,-7,.02,H(60)),('O_17P',.69,1.3,.22,-6,.02,'highpass=f=26,lowpass=f=420')],fade=.6)
+# air: a dash, a bullet going past
+for t,c,r in ((12.0,6.92,1.5),(24.3,4.39,1.7),(41.2,3.48,1.4)): mix('whoosh',[('R27-28',t,.36,1.7,0,0,'highpass=f=260,lowpass=f=5200',.13),('R21-42',c,.30,r,-5,.02,H(180),.03)],fade=.18)
+for t in (3.55,5.2,5.9): mix('zip',[('R18-09',t,.22,2.1,0,.01,H(900),.05),('R27-28',18+t,.16,2.4,-6,0,H(1500),.07)],fade=.1)
+# the casino and the bank: a shop bell, coins, a drawer, cards, clay chips
+co=[.34,.62,1.0,1.35,2.83,3.05]
+mix('bank',[('R12-26',7.94,.18,.85,-9,0,H(150)),('R04-62',9.01,1.2,1.35,0,.07,H(700)),('R15-81',.62,.9,1,-5,.16,H(500)),('R09-41',3.83,.22,1.1,-8,.02,H(90))],fade=.5)
+mix('buy',[('R12-26',4.12,.16,1,-4,0,H(200)),('R04-62',3.78,.8,1.5,0,.05,H(900)),('R15-81',2.83,.5,1.05,-6,.12,H(600))],fade=.35)
+mix('jack',[('R04-62',9.01+(i%2)*.02,.5,1.35+.02*(i%3),-1-i*.25,i*.115,H(800)) for i in range(12)]+[('R15-81',co[i%6],.6,.94+.03*(i%5),-6,.25+i*.13,H(500)) for i in range(14)],fade=.7)
+for r in (2.0,2.25): mix('gem',[('R04-62',9.01,.7,r,0,0,H(1500)),('R15-81',.34,.1,1.8,-10,0,H(2500))],fade=.4)
+for q in (0,1): mix('payout',[('R15-81',co[(i*5+q)%6],.16+.02*(i%4),.86+.05*((i*7+q)%7),-((i*3)%5)-(4 if i>22 else 0),i*.075+.021*((i*5+q)%3),H(420)) for i in range(29)]+[('R16-35',.69,.12,1.6,-13,.02+i*.31,H(250)) for i in range(7)],fade=.4)
+for q in (0,1,2): mix('chips',[('R15-81',co[(q+i*2)%6],.05,.62+.05*i,-i*1.6,i*(.038+.006*q),'highpass=f=700,lowpass=f=6500') for i in range(5)]+[('R27-17',3.29,.03,2.2,-9-i,i*(.038+.006*q),H(1400)) for i in range(5)],fade=.06)
+for t in (9.42,5.63,21.86): mix('card',[('R17-48',t,.07,1.25,0,0,H(700)),('R17-42',.97,.09,1.5,-7,.025,H(900))],fade=.05)
+mix('lever',[('R12-26',7.94,.16,.62,0,0,H(120)),('R12-26',3.73,.18,.55,-3,.17,H(150)),('R16-35',4.18,.14,.7,-5,.34,H(110)),('R12-24',2.15,.24,.7,-6,.38,H(250))],fade=.2)
+mix('reel',[('R12-24',.14,.07,.85,0,0,H(130)),('R16-35',4.18,.10,1.2,-5,.004,H(120))],fade=.06)
+mix('click',[('X_23',4.21,.03,1,0,0,H(900)),('R12-26',15.65,.04,1.6,-10,0,H(1500))],fade=.02)
+for t in (.34,.62,1.0): mix('brass',[('R15-81',t,.09,1.75,0,0,H(1500)),('R15-81',t+.01,.07,1.9,-6,.11,H(1800)),('R15-81',t,.05,2.0,-11,.18,H(2000))],fade=.06)
+cut('thorn','R20-24',10.13,1.95,like='horn',g=3,fade=.5,af='highpass=f=60')
+loop('alarm','R18-27',11,ch=1,kb=96,af='highpass=f=260,lowpass=f=6500')
 def enc(i):
     n,v,kd,x,kb,d=out[i]; f=f'cut/{n}{v}{kd}'; ch=x.shape[1]
     subprocess.run(['ffmpeg','-v','error','-y','-f','f32le','-ar',str(SR),'-ac',str(ch),'-i','-','-ar','48000','-c:a','libmp3lame','-b:a',f'{kb if ch==1 else int(kb*1.35)}k' if False else f'{kb}k','-write_xing','0','-id3v2_version','0',f+'.mp3'],input=x.astype(np.float32).tobytes(),check=True); return open(f+'.mp3','rb').read()
