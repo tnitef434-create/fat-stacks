@@ -139,7 +139,7 @@ const Hit = (() => {
   }
   function show(o, d, q, k) { // q: {t, n, b, hit, sky, L}. k: which pellet
     const few = k > 0, far = 78; for (const h of q.L) { const e = V(o.x + d.x * h.t, o.y + d.y * h.t, o.z + d.z * h.t); if (h.t <= q.t + .8 && close(e.x, e.z, far)) touch(h, e, few); }
-    if (q.hit || q.sky || q.metal || q.L.some(h => !h.th.K.soft && h.th.k !== 'lantern')) return; const e = V(o.x + d.x * q.t, o.y + d.y * q.t, o.z + d.z * q.t); if (!close(e.x, e.z, far)) return; if (q.b?.car) return strike('car', e, q.n, { few, x: 0 }); strike(surface(q.b, e, q.n), e, q.n, { few });
+    if (q.hit || q.sky || q.metal || q.L.some(h => !h.th.K.soft && h.th.k !== 'lantern')) return; const e = V(o.x + d.x * q.t, o.y + d.y * q.t, o.z + d.z * q.t); if (!close(e.x, e.z, far)) return; if (q.b?.car) return strike('car', e, q.n, { few, x: 0 }); if (q.b?.parts) { const r = q.b, still = r.ride < 2 && !(r.ph > 1); return strike(r.gl ? 'glass' : 'metal', e, q.n, { few, x: still ? 1 : 0, own: 'ride' + r.ride }); } strike(surface(q.b, e, q.n), e, q.n, { few });
   }
 
   // ----- every frame -----

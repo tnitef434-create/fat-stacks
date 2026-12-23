@@ -20,7 +20,7 @@ const lathe = (mat, x, y, z, pts, col, s = 28) => { const g = new THREE.LatheGeo
 function column(mat, x, y, z, h, r, col) { lathe(mat, x, y, z, [[r * 1.45, 0], [r * 1.45, .1], [r * 1.2, .16], [r * 1.3, .22], [r * 1.02, .3], [r, .36], [r * .98, h * .4], [r * .86, h - .42], [r * .95, h - .4], [r * .9, h - .32], [r * 1.25, h - .16], [r * 1.35, h - .1], [r * 1.35, h]], col, 22); }
 
 // base and roads
-for (let i = 0; i < TN; i++) for (let j = 0; j < TN; j++) { zone = i + j * TN; const a = i * TILE - HALF, b = j * TILE - HALF; box(M.road, Math.max(-149, a), 0, Math.max(-149, b), Math.min(149, a + TILE), 0, Math.min(149, b + TILE), 0xffffff, 4); } solid(0, -2, 0, 600, 2, 600);
+for (let i = 0; i < TN; i++) for (let j = 0; j < TN; j++) { zone = i + j * TN; const a = i * TILE - HALF, b = j * TILE - HALF; box(M.road, Math.max(-149, a), 0, Math.max(-149, b), Math.min(149, a + TILE), 0, Math.min(149, b + TILE), 0xffffff, 4); } solid(0, -2, 0, 600, 2, 600, { see: 1 });
 for (const [x, z, w, d] of [[0, 154.2, 320.4, 12.4], [0, -154.2, 320.4, 12.4], [154.2, 0, 12.4, 296], [-154.2, 0, 12.4, 296]]) { zone = FAR; box(M.cob, x - w / 2, .15, z - d / 2, x + w / 2, .15, z + d / 2, 0xfff4e6, 4); box(M.curb, x - w / 2, 0, z - d / 2, x + w / 2, .15, z + d / 2, 0xffffff, 51); box(M.brushed, x - w / 2, -4, z - d / 2, x + w / 2, 0, z + d / 2, 0x8b8a84, 51); solid(x, 0, z, w, .15, d, { low: 1 }); WALKS.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2]); }
 for (const s of [-1, 1]) { solid(0, 0, s * 160.4, 330, 60, 1.8, { wall: true }); solid(s * 160.4, 0, 0, 1.8, 60, 330, { wall: true }); }
 
