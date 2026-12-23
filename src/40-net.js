@@ -5,7 +5,7 @@
 // for positions (small binary packets, where only the newest matters).
 //   p2p   - WebRTC between players, introduced by the free PeerJS service
 //   local - BroadcastChannel, for testing in tabs of one browser (?local=CODE)
-const NETV = 'v6', SERVERS = 4, wait = ms => new Promise(f => setTimeout(f, ms));
+const NETV = 'v7', SERVERS = 4, wait = ms => new Promise(f => setTimeout(f, ms));
 const Net = {
   kind: 'solo', room: '', k: 0, host: true, links: new Map(), up: null, T: null, gen: 0, busy: false,
   onLink() {}, onText() {}, onBin() {}, onGone() {}, onLost() {},

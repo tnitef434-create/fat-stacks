@@ -4,9 +4,11 @@
 
 **People and their movements:** [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), MIT License, below. Simplified and repacked for the web.
 
+**Recorded sounds:** [USC School of Cinematic Arts "Red Library"](https://archive.org/search?query=Red_Library), CC0, for weather, traffic, vehicles, the sea, crowds, footsteps, sirens and handling noises; [The Free Firearm Sound Library](https://github.com/buddingmonkey/FreeFirearmsSFXLibrary), CC0 1.0, for the guns. Trimmed, levelled and repacked for the web by `tools/sound/pack.py`.
+
 **Libraries:** [three.js](https://threejs.org) (MIT), [PeerJS](https://peerjs.com) (MIT). **Fonts:** Limelight and Barlow Condensed (SIL Open Font License).
 
-The cars, trains, ship, boat, helicopter, armored truck, excavator, dock, traffic lights, gas pumps, bus shelters and roof machinery were modelled for this game in [Blender](https://www.blender.org), along with the rail ballast and dock plank surfaces. The scripts that build them are in `tools/blender`. Buildings, the other weapons, the sky, the weather and all sounds are made by the game's own code.
+The cars, trains, ship, boat, helicopter, armored truck, excavator, dock, traffic lights, gas pumps, bus shelters, shopfronts and roof machinery were modelled for this game in [Blender](https://www.blender.org), along with the rail ballast and dock plank surfaces. The scripts that build them are in `tools/blender`. Buildings, the other weapons, the sky, the weather, the street dirt and the casino and menu sounds are made by the game's own code.
 
 ## Microsoft Rocketbox licence
 
