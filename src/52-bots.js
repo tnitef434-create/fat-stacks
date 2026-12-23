@@ -52,7 +52,7 @@ function botStep(P, dt) {
 }
 
 // ---------- the host runs the world ----------
-function clearWorld() { G.t = 0; G.drops.clear(); gotDrops.clear(); G.hall = []; G.truckHp = TRUCKHP; G.rained = 0; slots.forEach(s => { s.gen = 0; s.got = -1; s.done = false; s.alive = s.tier < 3; s.resp = 0; }); safes.forEach(s => { s.hp = SAFEHP; s.resp = 0; }); G.ex.forEach((e, i) => { Snd.siren(i, false); e.st = 0; e.t = 0; e.w = e.empty = 0; }); }
+function clearWorld() { Hit.mendAll(); G.t = 0; G.drops.clear(); gotDrops.clear(); G.hall = []; G.truckHp = TRUCKHP; G.rained = 0; slots.forEach(s => { s.gen = 0; s.got = -1; s.done = false; s.alive = s.tier < 3; s.resp = 0; }); safes.forEach(s => { s.hp = SAFEHP; s.resp = 0; }); G.ex.forEach((e, i) => { Snd.siren(i, false); e.st = 0; e.t = 0; e.w = e.empty = 0; }); }
 function startRound() { G.round = (G.round + 1) % 60000; G.seed = Math.random() * 1e6 | 0; G.phase = 'play'; clearWorld(); for (const P of players.values()) if (mine(P)) resetFor(P); Net.all(['w', worldFull()]); }
 function botSeats() { for (let s = HUMANS; s < MAXP; s++) if (!players.has(s)) { const used = new Set([...players.values()].map(P => P.name)), P = add(newPlayer(s, pick(BOTNAMES.filter(n => !used.has(n))), true)); P.look = Math.random() * LOOKS.length | 0; P.skin = Math.random() < .3 ? 1 + (Math.random() * 3 | 0) : 0; P.lvl = 3 + Math.random() * 9 | 0; P.bank = rnd(500, 11000) | 0; P.shop = Math.random() < .55; if (Math.random() < .6) P.guns |= 2; resetFor(P); Net.all(['p', metaOf(P)]); } }
 function dropPlayer(id) { const P = players.get(id); if (!P || P === me) return; P.av?.drop(); P.av = null; players.delete(id); }

@@ -192,7 +192,7 @@ function building(cx, cz, w, d, floors, style, street, o = {}) { // street: whic
     F.b(style === 'glass' ? M.metal : wallM, -.0, top, W, top + .75, -.3, 0, style === 'glass' ? 0x363c42 : wallC); F.b(M.conc, -.06, top + .75, W + .06, top + .87, -.36, .07, stoneC);
   }
   box(M.gravel, cx - w / 2, top - .02, cz - d / 2, cx + w / 2, top, cz + d / 2, 0xffffff, 4); if (!o.hollow) solid(cx, 0, cz, w, top, d); else CLAIMS.push({ k: 'room', x: cx, z: cz, w: w / 2, d: d / 2 }), solid(cx, base - .1, cz, w, top - base + .1, d); if (o.fe !== undefined) { const F = B.F[o.fe], u = o.feu ?? F.W / 2 - 1.6, a = F.p(u, 0, 0), b = F.p(u + 3.3, 0, 1.2); ESC.push([Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[2], b[2]), Math.max(a[2], b[2])]); fireEscape(F, u, base, floors, fh); }
-  roofTop(B, style, o); if (o.lad !== undefined) ladder(B.F[o.lad], o.lu ?? 1, top); blds.push(B); return B;
+  roofTop(B, style, o); if (o.lad !== undefined) ladder(B.F[o.lad], o.lu ?? 1, top); B.style = style; blds.push(B); return B;
 }
 function lobby(F, u0, u1, mat, col) { // the way up to the flats: stone surround, a pair of panelled doors, lanterns and a bell panel
   F.q(mat, u0, 0, u1, 4.2, 0, col); const c = (u0 + u1) / 2, st = 0xe0d8c8, ry = Math.atan2(F.nx, F.nz), p = F.p(c, .15, .02); for (const k of [-1, 1]) { const a = c + k * .83; F.b(M.conc, a - .13, .15, a + .13, 3.05, 0, .16, st); F.b(M.conc, a - .15, .15, a + .15, .55, 0, .19, st); F.b(M.conc, a - .15, 2.83, a + .15, 2.9, 0, .19, st); pierLamp(F, a, 2.35, .16, .8); } F.b(M.conc, c - .96, 3.05, c + .96, 3.36, 0, .17, st); mould(F, c - 1.04, c + 1.04, [[.17, 3.34], [.19, 3.36], [.24, 3.40], [.30, 3.46], [.32, 3.47], [.32, 3.53], [0, 3.58]], st, M.conc);

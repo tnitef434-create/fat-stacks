@@ -1,3 +1,5 @@
+// ---------- fuel barrels beside the bins and at the back of the shops: handle with care ----------
+{ const R = rng(733); let n = 0; for (const d of KITL.dumpster) { if (d.y > 1 || R() > .8 || n > 44) continue; const c = Math.cos(d.ry), q = Math.sin(d.ry); for (const s of R() < .5 ? [1, -1] : [-1, 1]) { let put = 0; for (const [a, b] of [[1.62, .1], [1.7, -.62], [2.3, .15]]) { const x = d.x + s * a * c + b * q, z = d.z - s * a * q + b * c; if (put && R() < .45 || !roomFor('barrel', x, z) || slots.some(m => Math.abs(m.x - x) < .75 && Math.abs(m.z - z) < .75)) continue; claim('barrel', x, z); prop('barrel', x, .15, z, R() * 6, 1, { w: .56, h: .88 }); put++; n++; } if (put) break; } } }
 // ---------- what a busy city leaves on the ground: silt, oil, tyre marks, repairs, drains and litter ----------
 {
   const R = rng(404), r = (a, b) => a + R() * (b - a), pk = l => l[R() * l.length | 0];

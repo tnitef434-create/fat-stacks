@@ -9,6 +9,7 @@ Grab cash, crack safes, rob the armored truck, clear out the Vault. Money in you
 - **Public server.** Press Play and you land on P1. If P1 is full you go to P2, and so on. Private rooms work too: open one and send the link.
 - **20 seats.** 18 for people, 2 always filled by bots. Bots loot, shop, shoot and extract like players do.
 - **Three extraction points.** Helipad, rail yard and dock.
+- **The street fights back.** Trees splinter, car windows shatter and alarms go off, hydrants burst, street lamps go dark, and red fuel barrels, gas pumps and shot-up cars explode. Everyone on the server sees the same damage, and it is put right after a while or at the next round.
 - **Safehouses.** Spend banked money on weapons and upgrades. They stay with you between visits.
 - **The Casino.** Slots, blackjack and roulette, with play money only.
 

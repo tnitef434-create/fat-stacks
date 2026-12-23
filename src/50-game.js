@@ -56,7 +56,7 @@ function hostDrop(x, y, z, total, n, r0 = 1, r1 = 3.4) { // scatter money that a
 
 // ---------- events: each happens once everywhere ----------
 function emit(P, ev) { onEvent(P.id, ev, true); if (Net.kind === 'solo') return; const m = ['e', P.id, ...ev]; if (Net.host) Net.all(m); else Net.up?.send(JSON.stringify(m)); }
-const R10 = v => Math.round(v * 10), HOW = ['pistol', 'SMG', 'shotgun', 'rifle', 'sniper', 'a car', 'a long fall', 'the train'];
+const R10 = v => Math.round(v * 10), HOW = ['pistol', 'SMG', 'shotgun', 'rifle', 'sniper', 'a car', 'a long fall', 'the train', 'an explosion'];
 function onEvent(src, [k, ...a], local) {
   const S = players.get(src), T = players.get(a[0]), H = isHost();
   switch (k) {
@@ -71,6 +71,7 @@ function onEvent(src, [k, ...a], local) {
     case 'jp': if (S) UI.feed([S, 'won ' + money(+a[0] || 0) + ' at the casino'], 'out'); break;
     case 'sf': { const s = safes[a[0]], v = safeV[a[0]]; if (!s) break; if (v) { v.sh = 1; spark(s.x, s.y + .7, s.z, 5, [1, .8, .4], 4, .3); } if (H && s.hp > 0) { s.hp -= clamp(+a[1] || 0, 0, 160); if (s.hp <= 0) { s.resp = G.t + 70; hostDrop(s.x, s.y, s.z, Math.round(rnd(12, 28)) * 100 * nightMul(G.t), 8, 1.1, 2.8); } } break; }
     case 'tk': if (H && G.truckHp > 0) { G.truckHp -= clamp(+a[0] || 0, 0, 160); const t = truckAt(G.t); if (G.truckHp <= 0) { G.truckHp = 0; G.truckT = G.t + 60; hostDrop(t.x, .1, t.z, 9000 * nightMul(G.t), 14, 1.5, 6); } else if (Math.random() < .25) hostDrop(t.x, .1, t.z, 160 * nightMul(G.t), 1, 2, 4); } break;
+    case 'bd': Hit.took(src, a); break;
     case 'ch': if (S && save.chat) UI.feed([S, String(a[0]).replace(/[\u0000-\u001f]/g, '').slice(0, 80)], 'chat', 9); break;
   }
 }
@@ -142,16 +143,17 @@ const eyeY = P => P.flags & F.SLIDE ? 1.0 : 1.62;
 const spread = P => { const g = gunOfP(P), v = Math.hypot(P.v.x, P.v.z); return lerp(g.hip * (1 + v * .07 + (P.gr ? 0 : .8)), g.ads * (1 + v * .1), P.ads) * (1 + P.heat * .8); };
 function shotDir(yaw, pitch, s) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * s; return V(0, 0, -1).applyEuler(new THREE.Euler(pitch + Math.sin(a) * r, yaw + Math.cos(a) * r, 0, 'YXZ')); }
 function fireGun(P, yaw, pitch) { // returns where each pellet ended, for effects
-  const g = gunOfP(P), o = V(P.p.x, P.p.y + eyeY(P), P.p.z), n = g.pel || 1, s = spread(P), ends = [], dmg = new Map(); let sf = -1, tk = false; P.shotAt = now(); P.sc = P.sc + 1 & 255; P.heat = Math.min(1, P.heat + g.rec * 7); P.ammo[P.gun]--; P.safeT = Math.min(P.safeT, now());
+  const g = gunOfP(P), o = V(P.p.x, P.p.y + eyeY(P), P.p.z), n = g.pel || 1, s = spread(P), ends = [], dmg = new Map(), broke = new Map(); let sf = -1, tk = false; P.shotAt = now(); P.sc = P.sc + 1 & 255; P.heat = Math.min(1, P.heat + g.rec * 7); P.ammo[P.gun]--; P.safeT = Math.min(P.safeT, now());
   const q0 = G.truckHp > 0 ? truckAt(G.t) : null, al = q0 && Math.abs(q0.dx) > .7;
   for (let i = 0; i < n; i++) { const d = shotDir(yaw, pitch, s); let t = wallDist(o, d, g.far), nr = NRM.clone(), hit = null, head = 0, si = -1, tr = false; const wb = hitB.b;
     for (let k = 0; k < safes.length; k++) { const f = safes[k]; if (f.hp > 0 && Math.abs(f.x - o.x) < g.far && Math.abs(f.z - o.z) < g.far) { const w = rayBox(o, d, { x0: f.x - .55, x1: f.x + .55, y0: f.y, y1: f.y + 1.35, z0: f.z - .55, z1: f.z + .55 }); if (w <= t + .15) { t = Math.min(t, w); si = k; } } }
     if (q0) { const w = rayBox(o, d, { x0: q0.x - (al ? 3.1 : 1.22), x1: q0.x + (al ? 3.1 : 1.22), y0: .3, y1: 2.8, z0: q0.z - (al ? 1.22 : 3.1), z1: q0.z + (al ? 1.22 : 3.1) }); if (w < t) { t = w; tr = true; si = -1; } }
+    const cr = Hit.carRay(o, d, t); if (cr) { t = cr.t; nr = cr.n; si = -1; tr = false; }
     for (const O of players.values()) { if (O === P || gone(O)) continue; const q = at(O), sl = O.flags & F.SLIDE; if (Math.hypot(q.x - o.x, q.z - o.z) > g.far + 2) continue; const hb = rayBox(o, d, { x0: q.x - .17, x1: q.x + .17, y0: q.y + (sl ? .95 : 1.5), y1: q.y + (sl ? 1.35 : 1.86), z0: q.z - .17, z1: q.z + .17 }), bb = rayBox(o, d, { x0: q.x - .34, x1: q.x + .34, y0: q.y, y1: q.y + (sl ? 1 : 1.52), z0: q.z - .34, z1: q.z + .34 }), w = Math.min(hb, bb); if (w < t) { t = w; hit = O; head = hb <= bb + .05 ? 1 : 0; tr = false; si = -1; } }
-    const e = o.clone().addScaledVector(d, t); ends.push({ e, n: nr, hit, sky: t >= g.far - .01, metal: tr || si >= 0 || wb?.car }); const fall = g.pel ? clamp(1.25 - t / g.far, .15, 1) : clamp(1.35 - t / g.far * .8, .5, 1), dm = g.dmg * power(P) * fall * (head ? 1.7 : 1) * (P.bot ? .62 : 1);
+    const e = o.clone().addScaledVector(d, t), L = Hit.trace(o, d, t, !!hit); if (cr && !hit) L.push(cr); if (!hit || L.length) Hit.tally(broke, L, g.dmg * power(P) * (P.bot ? .6 : 1)); ends.push({ e, n: nr, hit, sky: t >= g.far - .01, metal: tr || si >= 0, b: wb, t, d, o, L }); const fall = g.pel ? clamp(1.25 - t / g.far, .15, 1) : clamp(1.35 - t / g.far * .8, .5, 1), dm = g.dmg * power(P) * fall * (head ? 1.7 : 1) * (P.bot ? .62 : 1);
     if (hit) { const h = dmg.get(hit) || dmg.set(hit, { d: 0, head: 0, dir: d }).get(hit); h.d += dm; h.head |= head; } else if (si >= 0) { sf = si; dmg.set('sf', (dmg.get('sf') || 0) + g.dmg * power(P)); } else if (tr) { tk = true; dmg.set('tk', (dmg.get('tk') || 0) + g.dmg * power(P)); } }
   let hits = null; for (const [O, h] of dmg) { if (O === 'sf') emit(P, ['sf', sf, Math.round(h)]); else if (O === 'tk') emit(P, ['tk', Math.round(h)]); else { emit(P, ['h', O.id, Math.round(h.d), Math.round(h.dir.x * 100), Math.round(h.dir.z * 100), h.head]); hits = h; } }
-  return { ends, hits, sf, tk };
+  Hit.tell(P, broke); return { ends, hits, sf, tk };
 }
 function gunTick(P, dt) { P.heat = Math.max(0, P.heat - dt * 2.4); if (P.rl > 0) { P.rl -= dt / P.rlD; if (P.rl <= 0) { P.rl = 0; const g = gunOfP(P), i = P.gun, n = i ? Math.min(g.mag - P.ammo[i], P.spare[i]) : g.mag - P.ammo[i]; P.ammo[i] += n; if (i) P.spare[i] -= n; } } }
 function reload(P) { const g = gunOfP(P), i = P.gun; if (P.rl > 0 || P.ammo[i] >= g.mag || (i && P.spare[i] <= 0) || P.dead) return false; P.rlD = reloadT(P); P.rl = 1; if (P === me) Snd.reload(GUNS[i], P.rlD); return true; }
