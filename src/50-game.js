@@ -5,7 +5,8 @@ slots.forEach((s, i) => { s.gen = 0; s.alive = s.tier < 3; s.resp = 0; s.got = -
 const players = new Map(), input = { x: 0, z: 0, jump: false, sprint: false, slide: false, fire: false, ads: false };
 let me = null; const gotDrops = new Set();
 const isHost = () => Net.host;
-const F = { AIR: 1, SLIDE: 2, DASH: 4, DEAD: 8, AIM: 16, CLIMB: 32, SAFE: 64, RELOAD: 128, OUT: 256, SPRINT: 512, ROOM: 1024, JOB: 2048 };
+const F = { AIR: 1, SLIDE: 2, DASH: 4, DEAD: 8, AIM: 16, CLIMB: 32, SAFE: 64, RELOAD: 128, OUT: 256, SPRINT: 512, ROOM: 1024, JOB: 2048, CUFF: 32768 }, COP0 = 100; // bits 12 to 14 carry the wanted level; officers have ids from 100
+const who = id => players.get(id) || Police.by(id);
 function newPlayer(id, name, bot) { // id is the seat, 0 to 19
   return { id, name, bot: !!bot, look: 0, skin: 0, lvl: 1, p: V(0, .15, 0), v: V(0, 0, 0), yaw: 0, pitch: 0, vp: V(0, .15, 0), vyaw: 0, vpitch: 0, vv: V(0, 0, 0), snaps: [], flags: 0, carry: 0, bank: 0, score: 0, hp: 100, up: [0, 0, 0, 0, 0, 0], guns: 1, gun: 0, ammo: GUNS.map(g => GUN[g].mag), spare: GUNS.map(g => GUN[g].mag * SPARE), rl: 0, rlD: 1, sc: 0, seenSc: 0, stolen: 0, bigBag: 0, busts: 0, outs: 0, combo: 0, comboT: 0, gr: true, coyote: 0, dead: 0, safeT: 0, dashT: 0, dashCd: 0, shotAt: -9, hurtAt: -9, slideT: 0, seen: now(), heat: 0, ads: 0, climb: null, mant: null, car: 0, out: 0, t0: now() };
 }
@@ -23,15 +24,15 @@ function refill(P) { P.ammo = GUNS.map(g => GUN[g].mag); P.spare = GUNS.map(g =>
 let spawnCells = [];
 function streetSpawn(P) { let best = null, bs = -1; for (let k = 0; k < 16; k++) { const c = pick(spawnCells), d = Math.min(60, ...[...players.values()].filter(O => O !== P && !O.dead).map(O => Math.hypot(O.p.x - c[0], O.p.z - c[1]))) + Math.random() * 12; if (d > bs) { bs = d; best = c; } } return { x: best[0], y: .3, z: best[1], yaw: Math.atan2(best[0], best[1]) + rnd(-.6, .6) }; }
 function safeSpawn(P) { const L = [...shell.safe].sort((a, b) => Math.hypot(a.x - P.p.x, a.z - P.p.z) - Math.hypot(b.x - P.p.x, b.z - P.p.z)), s = L[Math.random() < .7 ? 0 : 1]; return { x: s.x + rnd(-1.3, 1.1), y: .2, z: s.z + rnd(-1.4, 1.2), yaw: s.s < 0 ? Math.PI : 0 }; }
-function spawn(P, home) { const s = home ? safeSpawn(P) : streetSpawn(P); P.p.set(s.x, s.y, s.z); P.v.set(0, 0, 0); P.yaw = s.yaw; P.pitch = 0; P.dead = 0; P.hp = 100; P.safeT = now() + 3; P.climb = P.mant = null; P.snaps.length = 0; P.path = null; P.goal = null; P.gr = true; P.rl = 0; P.vp.copy(P.p); P.camY = undefined; if (P.bot || P === me) refill(P); }
-function resetFor(P) { Object.assign(P, { carry: 0, score: 0, stolen: 0, bigBag: 0, busts: 0, outs: 0, combo: 0, incT: 0, out: 0, job: null, ck: null, t0: now() }); spawn(P); if (P === me) { Goals.start(); G.rewarded = false; G.bonus = false; } }
+function spawn(P, home) { const s = home ? safeSpawn(P) : streetSpawn(P); P.p.set(s.x, s.y, s.z); P.v.set(0, 0, 0); P.yaw = s.yaw; P.pitch = 0; P.dead = 0; P.cuff = 0; P.hp = 100; P.safeT = now() + 3; P.climb = P.mant = null; P.snaps.length = 0; P.path = null; P.goal = null; P.gr = true; P.rl = 0; P.vp.copy(P.p); P.camY = undefined; if (P.bot || P === me) refill(P); }
+function resetFor(P) { Object.assign(P, { carry: 0, score: 0, stolen: 0, bigBag: 0, busts: 0, outs: 0, combo: 0, incT: 0, out: 0, job: null, ck: null, t0: now() }); Police.clean(P); spawn(P); if (P === me) { Goals.start(); G.rewarded = false; G.bonus = false; } }
 
 // ---------- loot ----------
 const lootType = i => { const s = slots[i], h = hash(G.seed, i, s.gen), o = TIERS[s.tier]; let t = h < o[0] ? 0 : h < o[1] ? 1 : h < o[2] ? 2 : 3; return t; };
 const luck = P => 1 + P.up[4] * .12;
 const comboMul = P => 1 + Math.min(P.combo, 25) * .04;
 function gain(P, v, type, x, y, z, plain) {
-  P.combo = now() < P.comboT ? P.combo + 1 : 1; P.comboT = now() + 5; const amt = Math.round(plain ? v : v * luck(P) * comboMul(P) * nightMul(G.t)); P.carry += amt;
+  P.combo = now() < P.comboT ? P.combo + 1 : 1; P.comboT = now() + 5; const amt = Math.round(plain ? v : v * luck(P) * comboMul(P) * nightMul(G.t) * (1 + starsOf(P) * HOT)); P.carry += amt;
   if (P === me) { Snd.pickup(P.combo, type); UI.pop('+' + money(amt), type === 3 ? '#9ff0ff' : type === 2 ? '#ffd34d' : '#d8ffe2'); flyers.push({ x, y, z, t: 0, type }); if (type >= 2) spark(x, y + .3, z, 7, GCOL[type], 2.5, .3); Goals.on(type === 3 ? 'gem' : 'grab', 1); Goals.on('combo', P.combo, true); Goals.on('bag', P.carry, true); }
 }
 function takeSlot(P, i) { const s = slots[i], ty = lootType(i); s.got = s.gen; gain(P, LOOT[ty].v, ty, s.x, s.y + .3, s.z); emit(P, ['c', i, s.gen]); }
@@ -41,7 +42,7 @@ const wallet = P => P.carry + P.bank;
 function pay(P, c) { if (wallet(P) < c) return false; const a = Math.min(P.bank, c); P.bank -= a; P.carry -= c - a; if (P === me) keep(); return true; } // shops take saved money first
 function buyUp(P, i) { const c = upgradeCost(P, i); if (c === Infinity || !pay(P, c)) return false; P.up[i]++; if (P === me) keep(); return true; }
 function buyGun(P, i) { const g = GUN[GUNS[i]]; if (!owns(P, i)) { if (!pay(P, g.cost)) return false; P.guns |= 1 << i; } P.gun = i; P.rl = 0; P.ammo[i] = g.mag; P.spare[i] = g.mag * SPARE; if (P === me) keep(); return true; }
-const speedOf = P => 5.3 * (1 + P.up[0] * .055) * (1 - .24 * Math.min(1, P.carry / (30000 * (1 + P.up[1]))));
+const speedOf = P => P.cop ? P.spd : (P.stun > now() ? .28 : 1) * 5.3 * (1 + P.up[0] * .055) * (1 - .24 * Math.min(1, P.carry / (30000 * (1 + P.up[1]))));
 const SGRID = new Map(); slots.forEach((s, i) => { const k = Math.floor(s.x / 8) * 1000 + Math.floor(s.z / 8); (SGRID.get(k) || SGRID.set(k, []).get(k)).push(i); });
 function pickupScan(P) {
   if (P.dead || P.out || G.phase !== 'play') return; const r2 = P === me ? 2.9 : 2.4, x = P.p.x, y = P.p.y, z = P.p.z, cx = Math.floor(x / 8), cz = Math.floor(z / 8);
@@ -55,10 +56,10 @@ function hostDrop(x, y, z, total, n, r0 = 1, r1 = 3.4) { // scatter money that a
 }
 
 // ---------- events: each happens once everywhere ----------
-function emit(P, ev) { onEvent(P.id, ev, true); if (Net.kind === 'solo') return; const m = ['e', P.id, ...ev]; if (Net.host) Net.all(m); else Net.up?.send(JSON.stringify(m)); }
+function emit(P, ev) { if (!P.cop) Police.saw(P, ev); onEvent(P.id, ev, true); if (Net.kind === 'solo') return; const m = ['e', P.id, ...ev]; if (Net.host) Net.all(m); else Net.up?.send(JSON.stringify(m)); }
 const R10 = v => Math.round(v * 10), HOW = ['pistol', 'SMG', 'shotgun', 'rifle', 'sniper', 'a car', 'a long fall', 'the train', 'an explosion'];
 function onEvent(src, [k, ...a], local) {
-  const S = players.get(src), T = players.get(a[0]), H = isHost();
+  const S = who(src), T = k === 'bs' ? who(a[0]) : players.get(a[0]), H = isHost();
   switch (k) {
     case 'c': { const s = slots[a[0]]; if (s && s.gen === a[1]) { s.got = s.gen; if (H && s.alive) { s.alive = false; s.resp = G.t + (s.tier === 3 ? 1e9 : rnd(28, 60) * [1, 1.4, 2][s.tier]); } } break; }
     case 'cd': gotDrops.add(a[0]); if (H) G.drops.delete(a[0]); break;
@@ -66,22 +67,24 @@ function onEvent(src, [k, ...a], local) {
     case 'h': if (T && mine(T)) hurt(T, clamp(+a[1] || 0, 0, 160), src, (+a[2] || 0) / 100, (+a[3] || 0) / 100, S ? S.gun : 0); if (T && T !== me) { const q = at(T); for (let i = 0; i < 3; i++) puff(q.x, q.y + (a[4] ? 1.62 : 1.2), q.z, { l: .4, s0: .05, s1: .35, a: .3, vx: rnd(-.6, .6), vz: rnd(-.6, .6) }); } break;
     case 'pp': if (T && mine(T) && !T.dead && now() > T.safeT && T.carry > 0 && !T.room) { const amt = Math.max(Math.min(T.carry, 60), Math.round(T.carry * .15)); T.carry -= amt; emit(T, ['gv', src, amt]); if (T === me) { Snd.hurt(); me.hurtAt = now(); UI.pop('-' + money(amt), '#ff8a7a'); } } break;
     case 'gv': if (T && mine(T)) { const v = clamp(+a[1] || 0, 0, 5e6); T.carry += v; T.stolen += v; if (T === me) { Snd.cash(); UI.pop('Pickpocketed ' + money(v), '#ffd34d'); Goals.on('steal', 1); } } if (S) { const q = at(S); bills(q.x, q.y + 1.2, q.z, 6, 3, 4); } break;
-    case 'bs': { const v = clamp(+a[1] || 0, 0, 1e9); if (S) { S.lastBust = now(); if (T && T !== S) UI.feed([T, 'busted', S, 'with a ' + (HOW[a[2] | 0] || 'gun') + (v > 0 ? ', ' + money(v) + ' on the street' : '')], 'kill'); else UI.feed([S, 'was taken out by ' + (HOW[a[2] | 0] || 'bad luck')]); } if (T && S && T !== S && mine(T)) { T.busts++; T.stolen += v; if (T === me) { Snd.kill(); UI.cross('kill'); UI.pop('Busted ' + S.name, '#ffffff'); Goals.on('bust', 1); } } break; }
+    case 'bs': { const v = clamp(+a[1] || 0, 0, 1e9); if (S) { S.lastBust = now(); if (T && T !== S) UI.feed([T, 'busted', S, 'with a ' + (HOW[a[2] | 0] || 'gun') + (v > 0 ? ', ' + money(v) + ' on the street' : '')], 'kill'); else UI.feed([S, 'was taken out by ' + (HOW[a[2] | 0] || 'bad luck')]); } if (T && S && T !== S && mine(T)) { T.busts++; T.stolen += v; Police.crime(T, .7, 2); if (T === me) { Snd.kill(); UI.cross('kill'); UI.pop('Busted ' + S.name, '#ffffff'); Goals.on('bust', 1); } } break; }
     case 'bk': if (S) { const v = clamp(+a[0] || 0, 0, 1e9); hallAdd(S.name, S.look, v); S.flags |= F.OUT; S.gotOut = true; if (S !== me) UI.feed([S, 'got out with ' + money(v)], 'out'); } break;
     case 'jp': if (S) UI.feed([S, 'won ' + money(+a[0] || 0) + ' at the casino'], 'out'); break;
     case 'sf': { const s = safes[a[0]], v = safeV[a[0]]; if (!s) break; if (v) { v.sh = 1; spark(s.x, s.y + .7, s.z, 5, [1, .8, .4], 4, .3); } if (H && s.hp > 0) { s.hp -= clamp(+a[1] || 0, 0, 160); if (s.hp <= 0) { s.resp = G.t + 70; hostDrop(s.x, s.y, s.z, Math.round(rnd(12, 28)) * 100 * nightMul(G.t), 8, 1.1, 2.8); } } break; }
     case 'tk': if (H && G.truckHp > 0) { G.truckHp -= clamp(+a[0] || 0, 0, 160); const t = truckAt(G.t); if (G.truckHp <= 0) { G.truckHp = 0; G.truckT = G.t + 60; hostDrop(t.x, .1, t.z, 9000 * nightMul(G.t), 14, 1.5, 6); } else if (Math.random() < .25) hostDrop(t.x, .1, t.z, 160 * nightMul(G.t), 1, 2, 4); } break;
     case 'bd': Hit.took(src, a); break;
     case 'ao': case 'at': case 'ph': case 'jd': Earn.event(k, S, a, H); break;
+    case 'kh': case 'kd': case 'tz': case 'ar': Police.event(k, src, a, H); break;
     case 'ch': if (S && save.chat) UI.feed([S, String(a[0]).replace(/[\u0000-\u001f]/g, '').slice(0, 80)], 'chat', 9); break;
   }
 }
 function hurt(P, dmg, from, dx, dz, how) {
+  if (P.cop) { if (isHost()) Police.harm(P, dmg, from, dx, dz); return; }
   if (P.dead || P.out || now() < P.safeT || G.phase !== 'play' || P.room) return; dmg *= 1 - P.up[2] * .1; P.hp -= dmg; P.hurtAt = now(); P.v.x += dx * 1.6; P.v.z += dz * 1.6; P.lastBy = from;
-  const O = players.get(from); if (P.bot && O && O !== P) { P.grudge = from; P.grudgeT = now() + 14; P.tgtT = 0; } const bust = P.hp <= 0; let loss = bust ? P.carry + Earn.lost(P) : /* a case bursts open: half of what it was worth is on the street */ Math.round(P.carry * Math.min(.12, dmg / 400));
+  const O = who(from); if (P.bot && O && O !== P) { P.grudge = from; P.grudgeT = now() + 14; P.tgtT = 0; } const bust = P.hp <= 0; let loss = bust ? P.carry + Earn.lost(P) : /* a case bursts open: half of what it was worth is on the street */ Math.round(P.carry * Math.min(.12, dmg / 400));
   if (P === me) { Snd.hurt(dmg); shake = Math.min(1, shake + dmg / 55); if (O && O !== P) UI.hitFrom(at(O)); if (loss > 0 && !bust) UI.pop('-' + money(loss), '#ff8a7a'); }
   if (loss > 0) { P.carry = Math.max(0, P.carry - loss); P.spT = now() + 1.6; emit(P, ['d', R10(P.p.x), R10(P.p.y), R10(P.p.z), loss, bust ? 12 : 2]); }
-  if (bust) { P.hp = 0; P.dead = now() + 4; P.combo = 0; P.climb = P.mant = null; emit(P, ['bs', from, loss, how | 0]); if (P === me) { Snd.down(); UI.deadBy(O && O !== P ? O : null, loss, HOW[how | 0]); } }
+  if (bust) { P.hp = 0; P.dead = now() + 4; Police.clean(P); P.combo = 0; P.climb = P.mant = null; emit(P, ['bs', from, loss, how | 0]); if (P === me) { Snd.down(); UI.deadBy(O && O !== P ? O : null, loss, HOW[how | 0]); } }
 }
 
 // ---------- movement, shared by you and the bots ----------
@@ -120,11 +123,11 @@ function move(P, I, dt) {
   if ((I.x || I.z) && !P.bot && now() > (P.ladT || 0)) for (const L of ladders) { const dx = P.p.x - L.x, dz = P.p.z - L.z; if (dx * dx + dz * dz < .85 && P.p.y < L.top - .3 && -(I.x * L.nx + I.z * L.nz) > .55) { P.climb = L; P.v.set(0, 0, 0); if (P === me) Snd.step('metal', 1); break; } }
   roadkill(P);
 }
-const traf = TRAFFIC.map(() => ({ x: 0, z: 999, dx: 0, dz: 1 })); let trafT = -1;
-function trafficNow() { if (trafT === G.t) return; trafT = G.t; TRAFFIC.forEach((c, i) => { traf[i] = trafficAt(c, G.t); }); }
-function bumped(P, t, half, wide, v, dmg, how = 5) { const rx = P.p.x - t.x, rz = P.p.z - t.z, f = rx * t.dx + rz * t.dz, s = rx * t.dz - rz * t.dx; if (Math.abs(f) > half + .4 || Math.abs(s) > wide + .36) return false; const front = f > half * .55 && Math.abs(s) < wide + .1, sd = Math.sign(s) || 1; if (front && now() > P.car) { P.car = now() + 1.1; P.v.set(t.dx * v * 1.1 + sd * t.dz * 3, 4.6, t.dz * v * 1.1 - sd * t.dx * 3); P.p.y += .1; P.gr = false; if (P === me) { Snd.thud(); shake = 1; } hurt(P, dmg, P.id, 0, 0, how); } const out = wide + .37 - Math.abs(s); if (!front) { P.p.x += sd * t.dz * out; P.p.z -= sd * t.dx * out; } return true; }
+const traf = RIGS.map(() => ({ x: 0, z: 999, dx: 0, dz: 1 })); let trafT = -1;
+function trafficNow() { if (trafT === G.t) return; trafT = G.t; TRAFFIC.forEach((c, i) => { traf[i] = trafficAt(c, G.t); }); PCARS.forEach((c, i) => { traf[TRAFFIC.length + i] = c; }); }
+function bumped(P, t, half, wide, v, dmg, how = 5) { const rx = P.p.x - t.x, rz = P.p.z - t.z, f = rx * t.dx + rz * t.dz, s = rx * t.dz - rz * t.dx; if (Math.abs(f) > half + .4 || Math.abs(s) > wide + .36) return false; const front = f > half * .55 && Math.abs(s) < wide + .1, sd = Math.sign(s) || 1; if (v < 2.5) { const o = half + .4 - Math.abs(f), w = wide + .37 - Math.abs(s); if (o < w) { const q = Math.sign(f) || 1; P.p.x += t.dx * q * o; P.p.z += t.dz * q * o; } else { P.p.x += sd * t.dz * w; P.p.z -= sd * t.dx * w; } return true; } if (front && now() > P.car) { P.car = now() + 1.1; P.v.set(t.dx * v * 1.1 + sd * t.dz * 3, 4.6, t.dz * v * 1.1 - sd * t.dx * 3); P.p.y += .1; P.gr = false; if (P === me) { Snd.thud(); shake = 1; } hurt(P, dmg, P.id, 0, 0, how); } const out = wide + .37 - Math.abs(s); if (!front) { P.p.x += sd * t.dz * out; P.p.z -= sd * t.dx * out; } return true; }
 function roadkill(P) { // traffic does not brake
-  if (G.phase !== 'play' || P.dead || P.out) return; Ride.bump(P); trafficNow(); if (P.p.y < 1.4) for (let i = 0; i < traf.length; i++) { const t = traf[i]; if (Math.abs(t.x - P.p.x) < 4 && Math.abs(t.z - P.p.z) < 4 && bumped(P, t, TRAFFIC[i].half, .95, TRAFFIC[i].v, 34)) return; }
+  if (G.phase !== 'play' || P.dead || P.out) return; Ride.bump(P); trafficNow(); if (P.p.y < 1.4) for (let i = 0; i < traf.length; i++) { const t = traf[i]; if (Math.abs(t.x - P.p.x) < 4 && Math.abs(t.z - P.p.z) < 4 && bumped(P, t, RIGS[i].half, .95, RIGS[i].v, RIGS[i].pol ? Math.min(30, RIGS[i].v * 2) : 34)) return; }
   if (G.truckHp > 0 && P.p.y < 2.8) { const t = truckAt(G.t); if (Math.abs(t.x - P.p.x) < 5 && Math.abs(t.z - P.p.z) < 5) bumped(P, t, 3.1, 1.2, TSPD, 40); }
   if (Math.abs(P.p.x - ELX) < 1.7 && P.p.y > ELY - .6 && P.p.y < ELY + 3 && Math.abs(P.p.z - metro.z) < 24 && metro.v > .12) hurt(P, 200, P.id, 0, 0, 7);
 }
@@ -171,10 +174,10 @@ function fireGun(P, yaw, pitch) { // returns where each pellet ended, for effect
     for (let k = 0; k < safes.length; k++) { const f = safes[k]; if (f.hp > 0 && Math.abs(f.x - o.x) < g.far && Math.abs(f.z - o.z) < g.far) { const w = rayBox(o, d, { x0: f.x - .55, x1: f.x + .55, y0: f.y, y1: f.y + 1.35, z0: f.z - .55, z1: f.z + .55 }); if (w <= t + .15) { t = Math.min(t, w); si = k; } } }
     if (q0) { const w = rayBox(o, d, { x0: q0.x - (al ? 3.1 : 1.22), x1: q0.x + (al ? 3.1 : 1.22), y0: .3, y1: 2.8, z0: q0.z - (al ? 1.22 : 3.1), z1: q0.z + (al ? 1.22 : 3.1) }); if (w < t) { t = w; tr = true; si = -1; } }
     const cr = Hit.carRay(o, d, t); if (cr) { t = cr.t; nr = cr.n; si = -1; tr = false; }
-    for (const O of players.values()) { if (O === P || gone(O)) continue; const q = at(O), sl = O.flags & F.SLIDE; if (Math.hypot(q.x - o.x, q.z - o.z) > g.far + 2) continue; const hb = rayBox(o, d, { x0: q.x - .17, x1: q.x + .17, y0: q.y + (sl ? .95 : 1.5), y1: q.y + (sl ? 1.35 : 1.86), z0: q.z - .17, z1: q.z + .17 }), bb = rayBox(o, d, { x0: q.x - .34, x1: q.x + .34, y0: q.y, y1: q.y + (sl ? 1 : 1.52), z0: q.z - .34, z1: q.z + .34 }), w = Math.min(hb, bb); if (w < t) { t = w; hit = O; head = hb <= bb + .05 ? 1 : 0; tr = false; si = -1; } }
-    const e = o.clone().addScaledVector(d, t), L = Hit.trace(o, d, t, !!hit); if (cr && !hit) L.push(cr); if (!hit || L.length) Hit.tally(broke, L, g.dmg * power(P) * (P.bot ? .6 : 1)); ends.push({ e, n: nr, hit, sky: t >= g.far - .01, metal: tr || si >= 0, b: wb, t, d, o, L }); const fall = g.pel ? clamp(1.25 - t / g.far, .15, 1) : clamp(1.35 - t / g.far * .8, .5, 1), dm = g.dmg * power(P) * fall * (head ? 1.7 : 1) * (P.bot ? .62 : 1);
+    for (const O of P.cop ? players.values() : [...players.values(), ...Police.live()]) { if (O === P || gone(O)) continue; const q = at(O), sl = O.flags & F.SLIDE; if (Math.hypot(q.x - o.x, q.z - o.z) > g.far + 2) continue; const hb = rayBox(o, d, { x0: q.x - .17, x1: q.x + .17, y0: q.y + (sl ? .95 : 1.5), y1: q.y + (sl ? 1.35 : 1.86), z0: q.z - .17, z1: q.z + .17 }), bb = rayBox(o, d, { x0: q.x - .34, x1: q.x + .34, y0: q.y, y1: q.y + (sl ? 1 : 1.52), z0: q.z - .34, z1: q.z + .34 }), w = Math.min(hb, bb); if (w < t) { t = w; hit = O; head = hb <= bb + .05 ? 1 : 0; tr = false; si = -1; } }
+    const e = o.clone().addScaledVector(d, t), L = Hit.trace(o, d, t, !!hit); if (cr && !hit) L.push(cr); if (!hit || L.length) Hit.tally(broke, L, g.dmg * power(P) * (P.bot ? .6 : 1)); ends.push({ e, n: nr, hit, sky: t >= g.far - .01, metal: tr || si >= 0, b: wb, t, d, o, L }); const fall = g.pel ? clamp(1.25 - t / g.far, .15, 1) : clamp(1.35 - t / g.far * .8, .5, 1), dm = g.dmg * power(P) * fall * (head ? 1.7 : 1) * (P.cop ? .36 : P.bot ? .62 : 1);
     if (hit) { const h = dmg.get(hit) || dmg.set(hit, { d: 0, head: 0, dir: d }).get(hit); h.d += dm; h.head |= head; } else if (si >= 0) { sf = si; dmg.set('sf', (dmg.get('sf') || 0) + g.dmg * power(P)); } else if (tr) { tk = true; dmg.set('tk', (dmg.get('tk') || 0) + g.dmg * power(P)); } }
-  let hits = null; for (const [O, h] of dmg) { if (O === 'sf') emit(P, ['sf', sf, Math.round(h)]); else if (O === 'tk') emit(P, ['tk', Math.round(h)]); else { emit(P, ['h', O.id, Math.round(h.d), Math.round(h.dir.x * 100), Math.round(h.dir.z * 100), h.head]); hits = h; } }
+  let hits = null; for (const [O, h] of dmg) { if (O === 'sf') emit(P, ['sf', sf, Math.round(h)]); else if (O === 'tk') emit(P, ['tk', Math.round(h)]); else if (O.cop) { emit(P, ['kh', O.slot, Math.round(h.d), Math.round(h.dir.x * 100), Math.round(h.dir.z * 100), h.head]); hits = h; } else { emit(P, ['h', O.id, Math.round(h.d), Math.round(h.dir.x * 100), Math.round(h.dir.z * 100), h.head]); hits = h; } }
   Hit.tell(P, broke); return { ends, hits, sf, tk };
 }
 function gunTick(P, dt) { P.heat = Math.max(0, P.heat - dt * 2.4); if (P.rl > 0) { P.rl -= dt / P.rlD; if (P.rl <= 0) { P.rl = 0; const g = gunOfP(P), i = P.gun, n = i ? Math.min(g.mag - P.ammo[i], P.spare[i]) : g.mag - P.ammo[i]; P.ammo[i] += n; if (i) P.spare[i] -= n; } } }
@@ -188,7 +191,7 @@ function exPh(i) { const e = G.ex[i], d = G.t - e.t; if (e.st === 1) return { ph
 const exLeft = i => { const e = G.ex[i], d = G.t - e.t; return e.st === 1 ? ALARM - d : e.st === 2 ? shutFor(e.t) - d : 0; };
 function setEx(i, st, t, by) { const e = G.ex[i], old = e.st; if (old === st && Math.abs(e.t - t) < .01) return; e.st = st; e.t = t; if (by !== undefined) e.by = by; if (st !== old) exChange(i, old, st, e.by); }
 function exChange(i, old, st, by) { // runs on every machine
-  const E = EXITS[i], S = players.get(by); if (st === 1) { if (started) { UI.feed([...(S ? [S] : []), 'set off the alarm at the ' + E.t], 'alarm'); Snd.siren(i, true); if (S !== me) UI.note('Alarm at the ' + E.t, 'Someone is leaving with a bag of cash'); else UI.note('Alarm triggered', 'Hold the ' + E.t + ' for 20 seconds'); } }
+  const E = EXITS[i], S = players.get(by); if (st === 1) { if (started) { UI.feed([...(S ? [S] : []), 'set off the alarm at the ' + E.t], 'alarm'); Snd.siren(i, true); if (S) Police.crime(S, .4, 1); if (S !== me) UI.note('Alarm at the ' + E.t, 'Someone is leaving with a bag of cash'); else UI.note('Alarm triggered', 'Hold the ' + E.t + ' for 20 seconds'); } }
   if (old === 1 && st !== 1) Snd.siren(i, false); if (old === 1 && st === 0 && started) UI.feed(['Extraction called off at the ' + E.t]);
   if (old === 1 && st === 2) for (const P of players.values()) if (mine(P) && !gone(P) && P.carry > 0 && inExit(P, i)) cashOut(P, i);
 }
@@ -201,10 +204,10 @@ function exHost(dt) { for (let i = 0; i < EXITS.length; i++) { const e = G.ex[i]
 
 // ---------- health, income, doors: run by each player's owner ----------
 function upkeep(P, dt) {
-  const T = now(); if (P.out) return; if (P.dead) { if (T > P.dead) { spawn(P, true); if (P === me) UI.dead(false); } return; } if (G.phase !== 'play') return; const r = roomAt(P.p.x, P.p.y, P.p.z); if (r !== P.room) { P.room = r; if (P === me) UI.room(r); }
+  Police.track(P, dt); const T = now(); if (P.out) return; if (P.dead) { if (T > P.dead) { spawn(P, true); if (P === me) UI.dead(false); } return; } if (G.phase !== 'play') return; const r = roomAt(P.p.x, P.p.y, P.p.z); if (r !== P.room) { P.room = r; if (P === me) UI.room(r); }
   if ((T - P.hurtAt > 5 || r?.k === 'safe') && P.hp < 100) P.hp = Math.min(100, P.hp + (r?.k === 'safe' ? 45 : 14) * dt); if (P.combo && T > P.comboT) P.combo = 0;
   if (P.up[5]) { P.incT = (P.incT || 0) + dt; if (P.incT > 1) { P.incT -= 1; P.bank += INCOME[P.up[5]]; } }
   if (!vaultOpenAt(G.t) && Math.abs(P.p.x) < 5.9 && Math.abs(P.p.z) < 5.9 && P.p.y < 5) { const k = Math.abs(P.p.x) > Math.abs(P.p.z); P.p.set(k ? Math.sign(P.p.x) * 9 : clamp(P.p.x, -2, 2), .3, k ? clamp(P.p.z, -2, 2) : (Math.sign(P.p.z) || 1) * 9); P.v.set(0, 3, 0); P.path = null; if (P === me) UI.note('Locked out', 'Security threw you out of the Vault'); }
   gunTick(P, dt);
 }
-const setFlags = P => { P.flags = (P.gr ? 0 : F.AIR) | (P.sliding ? F.SLIDE : 0) | (P.dashT > now() ? F.DASH : 0) | (P.dead ? F.DEAD : 0) | (P.aiming ? F.AIM : 0) | (P.climb ? F.CLIMB : 0) | (P.safeT > now() ? F.SAFE : 0) | (P.rl > 0 ? F.RELOAD : 0) | (P.sprinting ? F.SPRINT : 0) | (P.room ? F.ROOM : 0) | (P.out ? F.OUT : 0) | (P.job ? F.JOB : 0); };
+const setFlags = P => { P.flags = (P.gr ? 0 : F.AIR) | (P.sliding ? F.SLIDE : 0) | (P.dashT > now() ? F.DASH : 0) | (P.dead ? F.DEAD : 0) | (P.aiming ? F.AIM : 0) | (P.climb ? F.CLIMB : 0) | (P.safeT > now() ? F.SAFE : 0) | (P.rl > 0 ? F.RELOAD : 0) | (P.sprinting ? F.SPRINT : 0) | (P.room ? F.ROOM : 0) | (P.out ? F.OUT : 0) | (P.job ? F.JOB : 0) | starsOf(P) << 12 | (P.cuff ? F.CUFF : 0); };

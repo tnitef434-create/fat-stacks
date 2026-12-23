@@ -33,6 +33,8 @@ kbd{font:700 .86em/1 "Barlow Condensed",sans-serif;display:inline-grid;place-ite
 #exits{display:flex;gap:26px;margin-top:4px}
 #exits div{display:grid;grid-template-columns:auto auto;column-gap:7px;align-items:center;font-size:17px}
 #exits svg{width:20px;height:20px;fill:currentColor;filter:drop-shadow(0 1px 2px #000)}
+#wanted{display:grid;justify-items:center;margin-top:10px;font-size:17px;line-height:1.2}#stars{width:170px;height:32px;transition:transform .25s}#stars path{fill:rgba(10,12,16,.45);stroke:rgba(243,238,227,.55);stroke-width:1.6}#stars .on{fill:#fff;stroke:#fff}#stars .dim{fill:rgba(255,255,255,.22)}#wanted.up #stars{transform:scale(1.28)}#wanted.up #stars .on{fill:#ff5040;stroke:#ff5040}#wantT{font-weight:700}#wanted.seen #wantT{color:#ff8b7a}#hot{color:var(--gold);font-size:15px}
+#cuffs{left:50%;top:62%;width:320px;margin-left:-160px;text-align:center;font-size:24px}#cuffs .bar{margin-top:8px}#cuffs .bar{height:9px;background:rgba(0,0,0,.5);overflow:hidden}#cuffs i{display:block;height:100%;transform-origin:0 50%;background:#4d9bff}
 #exits .open{color:var(--ink)}#exits .shut{color:#8e887c}#exits .hot{color:var(--red)}
 #board{left:24px;top:20px;width:236px;display:grid;gap:2px;font-size:18px}
 #board div{display:grid;grid-template-columns:22px 1fr auto;gap:6px;align-items:baseline}
@@ -42,7 +44,7 @@ kbd{font:700 .86em/1 "Barlow Condensed",sans-serif;display:inline-grid;place-ite
 #feed div{animation:in .25s}#feed .kill{color:#ffd9d2}#feed .out{color:var(--gold)}#feed .alarm{color:#ff8b7a}
 #feed b{font-weight:800}
 @keyframes in{from{opacity:0;transform:translateX(14px)}}
-#mini{left:24px;bottom:26px;width:208px;height:208px;border-radius:50%;filter:drop-shadow(0 2px 8px rgba(0,0,0,.6))}
+#mini{left:24px;bottom:26px;width:208px;height:208px;border-radius:50%;box-shadow:0 2px 10px rgba(0,0,0,.6)}
 #vit{left:252px;bottom:30px;width:230px}
 #vit .bar{height:9px;background:rgba(0,0,0,.5);margin-top:5px;overflow:hidden}
 #vit .bar i{display:block;height:100%;background:var(--ink);transform-origin:0 50%}
@@ -62,12 +64,13 @@ kbd{font:700 .86em/1 "Barlow Condensed",sans-serif;display:inline-grid;place-ite
 #cross i{position:absolute;background:var(--ink);box-shadow:0 0 0 1px rgba(0,0,0,.45)}
 #cross i:nth-child(1){width:2px;height:9px;left:-1px;top:calc(-9px - var(--g))}#cross i:nth-child(2){width:2px;height:9px;left:-1px;top:var(--g)}
 #cross i:nth-child(3){height:2px;width:9px;top:-1px;left:calc(-9px - var(--g))}#cross i:nth-child(4){height:2px;width:9px;top:-1px;left:var(--g)}
+#cross.kill i{background:#ff2a1c;box-shadow:0 0 0 1px rgba(60,0,0,.6),0 0 7px rgba(255,40,25,.9)}#scope.kill::before,#scope.kill::after{background:#ff2a1c}
 #hitx{left:50%;top:50%;opacity:0}
 #hitx i{position:absolute;width:2.5px;height:13px;background:#fff;left:-1.2px;top:-6px}
 #hitx i:nth-child(1){transform:rotate(45deg) translateY(-14px)}#hitx i:nth-child(2){transform:rotate(135deg) translateY(-14px)}#hitx i:nth-child(3){transform:rotate(225deg) translateY(-14px)}#hitx i:nth-child(4){transform:rotate(315deg) translateY(-14px)}
-#hitx.head i{background:var(--gold)}#hitx.kill i{background:var(--red);height:18px}
+#hitx.head i{background:var(--gold)}#hitx.kill i{background:#ff2a1c;height:18px;box-shadow:0 0 6px rgba(255,40,25,.8)}
 #dmg{left:50%;top:50%}
-#dmg i{position:absolute;width:150px;height:300px;left:-75px;top:-150px;background:radial-gradient(circle at 50% 50%,transparent 128px,rgba(240,60,40,.85) 130px,rgba(240,60,40,0) 148px);-webkit-mask:conic-gradient(from -24deg,#000 48deg,transparent 0);mask:conic-gradient(from -24deg,#000 48deg,transparent 0);width:300px;left:-150px}
+#dmg i{position:absolute;width:300px;height:300px;left:-150px;top:-150px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 300' fill='none' stroke='%23f03c28'%3E%3Cpath d='M96.9 30.8A130.5 130.5 0 0 1 203.1 30.8' stroke-width='2.5' stroke-opacity='0.85'/%3E%3Cpath d='M95.9 28.5A133 133 0 0 1 204.1 28.5' stroke-width='3' stroke-opacity='0.74'/%3E%3Cpath d='M94.7 25.8A136 136 0 0 1 205.3 25.8' stroke-width='3.2' stroke-opacity='0.56'/%3E%3Cpath d='M93.5 23.0A139 139 0 0 1 206.5 23.0' stroke-width='3.2' stroke-opacity='0.38'/%3E%3Cpath d='M92.2 20.3A142 142 0 0 1 207.8 20.3' stroke-width='3.2' stroke-opacity='0.22'/%3E%3Cpath d='M91.0 17.5A145 145 0 0 1 209.0 17.5' stroke-width='3.2' stroke-opacity='0.09'/%3E%3C/svg%3E")}
 #pops{left:50%;top:56%}
 #pops div{position:absolute;white-space:nowrap;font-size:26px;font-weight:700;animation:pop .95s cubic-bezier(.2,.8,.3,1) forwards}
 @keyframes pop{0%{opacity:0;transform:translate(var(--x),16px) scale(.8)}15%{opacity:1;transform:translate(var(--x),0)}70%{opacity:1}100%{opacity:0;transform:translate(var(--x),-46px)}}
@@ -163,7 +166,7 @@ nav button.on::before{content:"";display:inline-block;width:5px;height:.72em;bac
 <div id="hud" hidden>
   <div id="scope" hidden></div><div id="shade"></div><div id="marks"></div>
   <div id="board"></div><div id="goals"></div>
-  <div id="top"><div id="clock" class="num"></div><div id="ev"></div><div id="exits"></div></div>
+  <div id="top"><div id="clock" class="num"></div><div id="ev"></div><div id="exits"></div><div id="wanted" hidden><svg id="stars" viewBox="0 0 170 32" aria-hidden="true"><path d="M17 3l4.1 8.7 9.4 1.2-6.900 6.500 1.800 9.300-8.400-4.600-8.400 4.600 1.800-9.300-6.900-6.500 9.400-1.200z"/><path d="M51 3l4.1 8.7 9.4 1.2-6.900 6.500 1.800 9.300-8.400-4.600-8.400 4.600 1.800-9.300-6.900-6.500 9.400-1.200z"/><path d="M85 3l4.1 8.7 9.4 1.2-6.900 6.500 1.800 9.300-8.400-4.600-8.400 4.600 1.800-9.300-6.900-6.500 9.400-1.200z"/><path d="M119 3l4.1 8.7 9.4 1.2-6.900 6.500 1.800 9.300-8.400-4.600-8.400 4.600 1.800-9.300-6.900-6.500 9.400-1.200z"/><path d="M153 3l4.1 8.7 9.4 1.2-6.900 6.500 1.800 9.300-8.400-4.600-8.400 4.600 1.800-9.300-6.900-6.500 9.400-1.200z"/></svg><b id="wantT"></b><span id="hot"></span></div></div>
   <div id="feed" aria-live="polite"></div>
   <canvas id="mini" width="416" height="416"></canvas>
   <div id="vit"><div id="zone"></div><div class="bar hp"><i id="hp"></i></div><div class="bar st"><i id="dash"></i></div></div>
@@ -173,10 +176,10 @@ nav button.on::before{content:"";display:inline-block;width:5px;height:.72em;bac
   <div id="gun"><b id="gunN"></b><div id="ammo" class="num"></div></div>
   <div id="cross"><i></i><i></i><i></i><i></i></div><div id="hitx"><i></i><i></i><i></i><i></i></div><div id="dmg"></div><div id="pops"></div>
   <div id="ext" hidden><svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="58"/><circle id="ring" cx="66" cy="66" r="58"/></svg><b class="num" id="extT"></b><span id="extS"></span><em id="extB"></em></div>
-  <div id="note"><b></b><span></span></div><div id="paid"><b></b><span></span></div>
+  <div id="cuffs" hidden><b>You are being arrested. Move!</b><div class="bar"><i id="cuffB"></i></div></div><div id="note"><b></b><span></span></div><div id="paid"><b></b><span></span></div>
   <div id="use" hidden></div>
   <div id="stat"></div>
-  <div id="dead" hidden><b>Busted</b><span id="deadS"></span><span id="deadT"></span></div>
+  <div id="dead" hidden><b id="deadB">Busted</b><span id="deadS"></span><span id="deadT"></span></div>
   <div id="full" hidden><canvas id="map" width="1400" height="1400"></canvas></div>
   <div id="all" hidden></div>
   <input id="chat" maxlength="80" placeholder="Say something to everyone" aria-label="Chat message" autocomplete="off" hidden>
@@ -190,7 +193,7 @@ nav button.on::before{content:"";display:inline-block;width:5px;height:.72em;bac
     <div id="life"></div>
   </div>
   <div id="panel">
-    <div id="pPlay"><div id="how">Break into cash machines, deliver cases for ringing payphones, crack safes and rob the cash truck. Then hold one of three extractions for 20 seconds while the alarm rings, and you leave the city with everything in your bag.</div>
+    <div id="pPlay"><div id="how">Break into cash machines, deliver cases for ringing payphones, crack safes and rob the cash truck. Then hold one of three extractions for 20 seconds while the alarm rings, and you leave the city with everything in your bag. Crimes earn stars: the police come after you, and you lose them by staying out of sight.</div>
       <button id="bPlay">Play<span>Public server<br>P1, 20 seats</span></button>
       <div id="priv">Playing with friends? <input id="code" maxlength="6" placeholder="Code" aria-label="Private room code" spellcheck="false" autocomplete="off"><button class="b" id="bRoom">Open private room</button></div><div id="msg" role="status"></div>
       <details id="slow" hidden><summary id="slowN"></summary><p>Does your computer also have an NVIDIA or AMD graphics card? On Windows, open Settings, System, Display, Graphics. Add your browser, set it to High performance, then close every browser window and open the game again.</p></details></div>

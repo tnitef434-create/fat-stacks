@@ -10,6 +10,7 @@ Break into cash machines, deliver cases for ringing payphones, crack safes, rob 
 - **20 seats.** 18 for people, 2 always filled by bots. Bots loot, shop, shoot and extract like players do.
 - **Cash machines.** Hold E to break one open, then take the bundles one by one while the alarm rings and shows everyone where you are.
 - **Payphones.** Answer one that rings and carry a case to a parked car before the time runs out. Everyone sees you on the map, and if you get busted the case bursts open.
+- **The police.** Crimes earn up to five stars. At one star officers chase you on foot, tase you and take half your bag if they cuff you. At two they shoot, at four SWAT and a helicopter with a searchlight join in. Every star also adds 8% to the cash you grab. Break their line of sight and stay hidden to lose them; a safehouse makes it faster.
 - **Three extraction points.** Helipad, rail yard and dock. Each getaway is filmed: you run for the helicopter, jump a moving freight train or take the wheel of a speedboat while the police arrive too late.
 - **The street fights back.** Trees splinter, car windows shatter and alarms go off, hydrants burst, street lamps go dark, and red fuel barrels, gas pumps and shot-up cars explode. Everyone on the server sees the same damage, and it is put right after a while or at the next round.
 - **Fountain Park.** A stone fountain among cherry blossom, flower beds and rose arches. People read, nap, picnic, juggle and play guitar there, run when shots are fired, and open umbrellas in the rain.

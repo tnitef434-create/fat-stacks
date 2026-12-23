@@ -8,7 +8,7 @@ function readP(d, o, P) {
   P.snaps.push({ t: T, x, y, z, yaw, pitch }); if (P.snaps.length > 14) P.snaps.shift(); P.p.set(x, y, z); P.yaw = yaw; P.pitch = pitch;
 }
 const binOne = () => { const b = new ArrayBuffer(1 + REC), d = new DataView(b); d.setUint8(0, 1); writeP(d, 1, me); return b; };
-function binAll() { const L = [...players.values()], b = new ArrayBuffer(6 + REC * L.length), d = new DataView(b); d.setUint8(0, 2); d.setUint8(1, L.length); d.setUint32(2, Math.round(G.t * 1000)); L.forEach((P, i) => writeP(d, 6 + i * REC, P)); return b; }
+function binAll() { const L = [...players.values()], b = new ArrayBuffer(6 + REC * L.length + Police.size()), d = new DataView(b); d.setUint8(0, 2); d.setUint8(1, L.length); d.setUint32(2, Math.round(G.t * 1000)); L.forEach((P, i) => writeP(d, 6 + i * REC, P)); Police.write(d, 6 + REC * L.length); return b; }
 
 // world: sent whole when someone joins, then only what changed
 const shL = new Int16Array(slots.length), shD = new Set(); let shE = '', shS = '', shT = -1, shX = '', shH = -9;
@@ -43,6 +43,7 @@ Net.onBin = (L, b) => {
   if (Net.host) { if (d.getUint8(0) !== 1 || L.seat == null) return; const P = players.get(L.seat); if (P && P !== me) readP(d, 1, P); return; }
   if (d.getUint8(0) !== 2) return; const n = d.getUint8(1), t = d.getUint32(2) / 1000; if (b.byteLength < 6 + n * REC) return; const e = t - G.t; if (Math.abs(e) > .6) G.t = t; else G.t += e * .1;
   for (let i = 0; i < n; i++) { const o = 6 + i * REC, id = d.getUint8(o); if (id === me?.id) continue; const P = players.get(id); if (P) readP(d, o, P); }
+  Police.read(d, 6 + n * REC);
 };
 Net.onGone = L => { const P = players.get(L.seat); if (!P || P.link !== L) return; if (!P.gotOut) UI.feed([P, 'left']); dropPlayer(P.id); Net.all(['x', L.seat]); };
 Net.onLost = () => { heal(); };
@@ -54,7 +55,7 @@ function netStep(T) { // called from the simulation, also while the tab is hidde
 
 // ---------- finding a seat ----------
 const hello = want => ['hi', NETV, metaOf(me), want, G.round];
-function becomeHost() { Net.host = true; Net.hostSeat = me.id; for (const P of players.values()) if (P.bot) { P.dead = P.flags & F.DEAD ? now() + 2 : 0; P.safeT = 0; P.path = P.goal = null; P.out = P.flags & F.OUT ? now() : 0; P.bank = rnd(500, 9000) | 0; P.guns |= 1 << P.gun; refill(P); } slots.forEach(s => { if (!s.alive) s.resp = G.t + rnd(4, 45); if (s.tier === 3) s.done = vaultOpenAt(G.t); }); safes.forEach(s => { if (s.hp <= 0) s.resp = G.t + rnd(10, 60); }); if (G.truckHp <= 0) G.truckT = G.t + 30; Earn.takeOver(); shL.fill(-999); shD.clear(); }
+function becomeHost() { Net.host = true; Net.hostSeat = me.id; for (const P of players.values()) if (P.bot) { P.dead = P.flags & F.DEAD ? now() + 2 : 0; P.safeT = 0; P.path = P.goal = null; P.out = P.flags & F.OUT ? now() : 0; P.bank = rnd(500, 9000) | 0; P.guns |= 1 << P.gun; refill(P); } slots.forEach(s => { if (!s.alive) s.resp = G.t + rnd(4, 45); if (s.tier === 3) s.done = vaultOpenAt(G.t); }); safes.forEach(s => { if (s.hp <= 0) s.resp = G.t + rnd(10, 60); }); if (G.truckHp <= 0) G.truckT = G.t + 30; Earn.takeOver(); Police.takeOver(); shL.fill(-999); shD.clear(); }
 function hostFresh() { for (const id of [...players.keys()]) dropPlayer(id); players.clear(); me.id = 0; add(me); becomeHost(); G.phase = 'play'; startRound(); botSeats(); }
 function joined(m, keepMe) { const old = new Set(players.keys()); const carry = me.carry, score = me.score; players.delete(me.id); me.id = m[1]; const ids = new Set((m[2] || []).map(q => q[0])); for (const id of old) if (id !== me.id && !ids.has(id)) dropPlayer(id); if (players.get(me.id) !== me) { const P = players.get(me.id); if (P) { P.av?.drop(); players.delete(me.id); } add(me); } for (const q of m[2] || []) if (q[0] !== me.id) setMeta(q); const same = m[3]?.r === G.round && m[3]?.s === G.seed; applyWorld(m[3]); if (!same || !keepMe) { if (G.phase === 'play' && same) resetFor(me); } else { me.carry = carry; me.score = score; } }
 async function connect(room, first = 0, keepMe = false) { // true once we are on a server
