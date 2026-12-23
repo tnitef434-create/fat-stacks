@@ -17,6 +17,14 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 function rng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const hash = (a, b, c) => rng(Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791))();
 
+// most of the city never moves: only work out an object's place again when it, or something it hangs on, has changed
+THREE.Object3D.prototype.updateMatrixWorld = function (force) {
+  if (!this.visible && this.isGroup) { if (force) this.matrixWorldNeedsUpdate = true; return; } // hidden things catch up when they are shown again
+  if (this.matrixAutoUpdate) { const p = this.position, q = this.quaternion, s = this.scale, c = this._mc ||= new Float64Array(10).fill(NaN); if (this.matrixWorldNeedsUpdate || c[0] !== p.x || c[1] !== p.y || c[2] !== p.z || c[3] !== q._x || c[4] !== q._y || c[5] !== q._z || c[6] !== q._w || c[7] !== s.x || c[8] !== s.y || c[9] !== s.z || this._mp !== this.parent) { c[0] = p.x; c[1] = p.y; c[2] = p.z; c[3] = q._x; c[4] = q._y; c[5] = q._z; c[6] = q._w; c[7] = s.x; c[8] = s.y; c[9] = s.z; this._mp = this.parent; this.updateMatrix(); } }
+  if (this.matrixWorldNeedsUpdate || force) { if (this.matrixWorldAutoUpdate) { if (this.parent) this.matrixWorld.multiplyMatrices(this.parent.matrixWorld, this.matrix); else this.matrixWorld.copy(this.matrix); } this.matrixWorldNeedsUpdate = false; force = true; }
+  const L = this.children; for (let i = 0, n = L.length; i < n; i++) L[i].updateMatrixWorld(force);
+};
+
 // ---- rules of the game, all tunable here ----
 const ROUND = 600, ENDTIME = 14, MAXP = 20, NBOT = 2, HUMANS = MAXP - NBOT; // bots always hold 10% of the seats
 const COLORS = Array.from({ length: MAXP }, (_, i) => new THREE.Color().setHSL((i * .381966 + .02) % 1, .78, .62).getHex());
