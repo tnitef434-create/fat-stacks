@@ -12,7 +12,7 @@ Grab cash, crack safes, rob the armored truck, clear out the Vault. Money in you
 - **The street fights back.** Trees splinter, car windows shatter and alarms go off, hydrants burst, street lamps go dark, and red fuel barrels, gas pumps and shot-up cars explode. Everyone on the server sees the same damage, and it is put right after a while or at the next round.
 - **Fountain Park.** A stone fountain among cherry blossom, flower beds and rose arches. People read, nap, picnic, juggle and play guitar there, run when shots are fired, and open umbrellas in the rain.
 - **Safehouses.** Spend banked money on weapons and upgrades. They stay with you between visits.
-- **The Casino.** Slots, blackjack and roulette, with play money only.
+- **The Casino.** Slots, blackjack and roulette, with play money only, in a smoky 1990s room full of people gambling, smoking and drinking.
 
 ## How it runs
 There is no game server. The first player on a server hosts it from their browser, and someone else takes over if they leave. The page comes from GitHub Pages, the 3D library from jsDelivr, the fonts from Google Fonts, and the free public PeerJS server introduces players to each other. Some school and work networks block direct connections; the game then plays offline with bots.

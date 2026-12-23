@@ -125,5 +125,5 @@ const Crowd = (() => {
       else { if (STAND[p.act]) R.mix(idle); else R.mix([['sit', t / 8, 1]]); if (p.d < 4.5 && p.act !== 'nap' && p.act !== 'sun') { let y = Math.atan2(camx - p.X, camz - p.Z) - p.R; y = Math.atan2(S(y), C0(y)); p.lk = damp(p.lk || 0, Math.abs(y) < 1.6 ? clamp(y, -.9, .9) : 0, 4, dt); } else p.lk = damp(p.lk || 0, 0, 3, dt); if (Math.abs(p.lk) > .02) { const h0 = b.head; b.head = (y, q, r) => h0.call(b, lerp(y, p.lk, .8), lerp(q, .02, .7), r); ACT[p.act](b, t, p.hy, p); delete b.head; } else ACT[p.act](b, t, p.hy, p); }
       b.fin(); }
   }
-  return { L, step, ACT, flee, boom: null };
+  return { L, step, ACT, flee, boom: null, kit: { Sitter, mk, bx, cy, sp, PR, env, wob, matS } };
 })();
