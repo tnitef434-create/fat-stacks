@@ -5,7 +5,7 @@ from mathutils.bvhtree import BVHTree
 MATS = [ # name, colour, roughness, metalness, kind (0 plain 1 paint 2 head 3 tail 4 amber 5 plate 6 glow)
  ('paint',(1,1,1),.36,.0,1),('trim',(.018,.019,.021),.5,0,0),('dark',(.006,.006,.007),.9,0,0),('chrome',(.78,.8,.83),.12,1,0),('rubber',(.022,.022,.024),.85,0,0),
  ('cabin',(.035,.034,.036),.75,0,0),('silver',(.62,.65,.69),.22,1,0),('tail',(.30,.008,.006),.12,0,3),('glass',(.02,.025,.028),.04,0,0),('lens',(.8,.86,.9),.05,0,2),
- ('plate',(1,1,1),.4,0,5),('rim',(.50,.52,.55),.3,1,0),('disc',(.33,.33,.34),.35,1,0),('amber',(.55,.16,.01),.2,0,4),('leather',(.09,.065,.045),.6,0,0),('red',(.35,.02,.015),.4,0,0),('white',(.8,.8,.78),.45,0,0),('steel',(.22,.23,.25),.45,.8,0),('wood',(.22,.11,.05),.5,0,0),('yellow',(.75,.42,.03),.45,0,0),('glow',(1,.95,.85),.4,0,6),('hull',(.05,.09,.16),.35,0,0),('brass',(.62,.42,.16),.25,1,0),('grey',(.30,.31,.32),.6,0,0),('green',(.03,.12,.07),.5,0,0),('pane',(.006,.008,.010),.04,0,7)]
+ ('plate',(1,1,1),.4,0,5),('rim',(.50,.52,.55),.3,1,0),('disc',(.33,.33,.34),.35,1,0),('amber',(.55,.16,.01),.2,0,4),('leather',(.09,.065,.045),.6,0,0),('red',(.35,.02,.015),.4,0,0),('white',(.8,.8,.78),.45,0,0),('steel',(.22,.23,.25),.45,.8,0),('wood',(.22,.11,.05),.5,0,0),('yellow',(.75,.42,.03),.45,0,0),('glow',(1,.95,.85),.4,0,6),('hull',(.05,.09,.16),.35,0,0),('brass',(.62,.42,.16),.25,1,0),('grey',(.30,.31,.32),.6,0,0),('green',(.03,.12,.07),.5,0,0),('pane',(.006,.008,.010),.04,0,7),('slat',(.175,.088,.042),.5,0,8),('deck',(.24,.105,.036),.2,0,9),('navy',(.018,.045,.10),.36,0,0),('ivory',(.72,.66,.54),.45,0,0),('burg',(.17,.018,.02),.28,0,0),('rust',(.12,.055,.03),.8,.2,0),('iron',(.045,.042,.040),.6,.5,0),('stain',(.56,.58,.60),.26,1,0),('gun',(.10,.105,.11),.4,.85,0),('plank',(.20,.13,.08),.8,0,9),('decal',(1,1,1),.5,0,5),('sig',(.9,.02,.01),.3,0,3),('hazy',(.60,.34,.015),.45,0,0),('bronze',(.23,.135,.055),.38,1,0),('sack',(.42,.37,.29),.85,0,0),('concr',(.36,.35,.33),.85,0,0),('gred',(.16,.008,.008),.25,0,0),('gamb',(.22,.09,.005),.25,0,0),('ggrn',(.01,.12,.06),.25,0,0)]
 MI = {m[0]: i for i, m in enumerate(MATS)}
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -44,7 +44,7 @@ def srcN(t, p): # smooth normal of the uncut surface
     r = bt(q, t.vs[a], t.vs[b], t.vs[c], t.vn[a], t.vn[b], t.vn[c]); return r.normalized() if r.length > .2 else n
 def sm(a, b, x): t = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 def pchip(P):
-    P = np.array(sorted(P), float); X, Y = P[:, 0], P[:, 1]; h = np.diff(X); d = np.diff(Y) / h; m = np.zeros(len(X)); m[0], m[-1] = d[0], d[-1]
+    P = np.array(sorted(map(tuple, P)), float); X, Y = P[:, 0], P[:, 1]; h = np.diff(X); d = np.diff(Y) / h; m = np.zeros(len(X)); m[0], m[-1] = d[0], d[-1]
     for i in range(1, len(X) - 1): m[i] = 0 if d[i - 1] * d[i] <= 0 else (h[i - 1] + h[i]) * 3 / ((2 * h[i] + h[i - 1]) / d[i - 1] + (h[i] + 2 * h[i - 1]) / d[i])
     def f(x):
         x = np.clip(np.asarray(x, float), X[0], X[-1]); i = np.clip(np.searchsorted(X, x) - 1, 0, len(X) - 2); t = (x - X[i]) / h[i]
@@ -131,9 +131,9 @@ def patchOf(o, f, off, mat, name='g'): # an open piece of a surface, moved in al
     for v in b.verts: v.co += N[v.index] * off
     bmesh.ops.delete(b, geom=[q for q in b.faces if not f(q.calc_center_median())], context='FACES'); return place(b, (0, 0, 0), (0, 0, 0), mat)
 def export(parts, src=(), ao=True, ground=True, rays=40, dist=1.3, seed=1): # parts: objects; returns {solid:{p,n,c,m,i}, glass:{...}}
-    R = np.random.default_rng(seed); pos, nor, mat, uv, fac = [], [], [], [], []
+    R = np.random.default_rng(seed); pos, nor, mat, uv, cel = [], [], [], [], []
     for o in parts:
-        me = o.data; b = bmesh.new(); b.from_mesh(me); b.transform(o.matrix_world); bmesh.ops.triangulate(b, faces=b.faces); b.to_mesh(me); b.free(); me.set_sharp_from_angle(angle=math.radians(38)); me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); me.update(); cn = me.corner_normals; S = o.get('src'); T = src[S] if S is not None else None; U = me.uv_layers.active; vs = me.vertices
+        me = o.data; b = bmesh.new(); b.from_mesh(me); b.transform(o.matrix_world); bmesh.ops.triangulate(b, faces=b.faces); b.to_mesh(me); b.free(); me.set_sharp_from_angle(angle=math.radians(38)); me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); me.update(); cn = me.corner_normals; S = o.get('src'); T = src[S] if S is not None else None; U = me.uv_layers.active; vs = me.vertices; ce = o.get('cell', 0)
         for p in me.polygons:
             if p.area < 1e-9: continue
             for li in p.loop_indices:
@@ -141,7 +141,7 @@ def export(parts, src=(), ao=True, ground=True, rays=40, dist=1.3, seed=1): # pa
                 if T is not None and MATS[p.material_index][0] in ('paint', 'tail', 'trim', 'white', 'yellow', 'red', 'hull') : 
                     q = srcN(T, c)
                     if q.dot(p.normal) > .55: n = q
-                pos.append(tuple(c)); nor.append(tuple(n)); mat.append(p.material_index); uv.append(tuple(U.data[li].uv) if U else (0, 0))
+                pos.append(tuple(c)); nor.append(tuple(n)); mat.append(p.material_index); uv.append((*U.data[li].uv, ce / 255) if U else (0, 0, 0))
     pos, nor, mat, uv = np.array(pos, np.float32), np.array(nor, np.float32), np.array(mat), np.array(uv, np.float32); isg = np.isin(mat, [MI['glass'], MI['lens']]); out = {}
     if ao:
         s = np.where(~isg)[0].reshape(-1, 3); V = [Vector(map(float, p)) for p in pos]; F = [tuple(map(int, t)) for t in s]
@@ -166,7 +166,7 @@ class Pack:
     def add(s, name, E, meta=None):
         q = dict(meta or {})
         for k, e in E.items():
-            p = e['p']; lo, hi = p.min(0), p.max(0); sc = float(max(1e-4, np.abs(p).max())) ; A = np.array([m[1] for m in MATS])[e['m']]; kd = np.array([m[4] for m in MATS])[e['m']]; col = np.where((kd == 5)[:, None], np.c_[e['uv'], np.zeros(len(p))], A ** (1 / 2.2)); c = np.c_[col, e['a']]; m = np.c_[(kd == 1), np.array([m[2] for m in MATS])[e['m']], np.array([m[3] for m in MATS])[e['m']], kd / 10]
+            p = e['p']; lo, hi = p.min(0), p.max(0); sc = float(max(1e-4, np.abs(p).max())) ; A = np.array([m[1] for m in MATS])[e['m']]; kd = np.array([m[4] for m in MATS])[e['m']]; col = np.where((kd == 5)[:, None], e['uv'], A ** (1 / 2.2)); c = np.c_[col, e['a']]; m = np.c_[(kd == 1), np.array([m[2] for m in MATS])[e['m']], np.array([m[3] for m in MATS])[e['m']], kd / 10]
             q[k] = dict(s=sc, n=len(p), p=s.put(np.c_[np.round(p / sc * 32767), np.zeros(len(p))].astype(np.int16)), q=s.put(np.c_[np.round(e['n'] * 127), np.zeros(len(p))].clip(-127, 127).astype(np.int8)), c=s.put(np.round(c * 255).clip(0, 255).astype(np.uint8)), m=s.put(np.round(m * 255).clip(0, 255).astype(np.uint8)), i=s.put(e['i'].astype(np.uint16 if len(p) < 65536 else np.uint32)), w=len(p) >= 65536)
         s.H[name] = q; print('PACK', name, {k: (len(e['p']), len(e['i']) // 3) for k, e in E.items()}, flush=True)
     def save(s, f): h = json.dumps(s.H, separators=(',', ':')).encode(); h += b' ' * (-len(h) - 4 & 3); raw = struct.pack('<I', len(h)) + h + b''.join(s.B); open(f, 'wb').write(gzip.compress(raw, 9)); print('SAVED', f, len(raw) // 1024, 'KB raw', flush=True)
@@ -177,3 +177,29 @@ def shot(path, views, w=960, h=540, sun=(.5, .8, .45)): # quick look, ray traced
     from mathutils import Matrix
     for i, (c, l, fov) in enumerate(views): f = (Vector(c) - Vector(l)).normalized(); r = Vector((0, 1, 0)).cross(f).normalized(); u = f.cross(r); cam.matrix_world = Matrix(((r.x, u.x, f.x, c[0]), (r.y, u.y, f.y, c[1]), (r.z, u.z, f.z, c[2]), (0, 0, 0, 1))); cd.sensor_width = 36; cd.lens = 18 / math.tan(math.radians(fov) / 2); cd.clip_start = .02; sc.render.filepath = f'{path}{i}.jpg'; sc.render.image_settings.file_format = 'JPEG'; bpy.ops.render.render(write_still=True)
     for o in (g, lo, cam): bpy.data.objects.remove(o)
+
+def loft(sec, n=48, pw=2.4, name='h'): # closed skin over superellipse sections (z, y centre, half width, half height[, power])
+    V = []; F = []
+    for q in sec:
+        z, y, w, h = q[:4]; p = q[4] if len(q) > 4 else pw
+        for k in range(n): t = k / n * math.tau; c, s = math.cos(t), math.sin(t); V.append((math.copysign(abs(c) ** (2 / p), c) * w, y + math.copysign(abs(s) ** (2 / p), s) * h, z))
+    for i in range(len(sec) - 1):
+        for k in range(n): a, b = i * n + k, i * n + (k + 1) % n; F.append([a, b, b + n, a + n])
+    F += [list(range(n)), list(range(len(sec) * n - 1, (len(sec) - 1) * n - 1, -1))]; return fix(obj(name, V, F))
+def smooth_sec(S, N): # resample sections along z with monotone curves
+    S = np.array([list(q) + [2.4] * (5 - len(q)) for q in S], float); z = np.linspace(S[0, 0], S[-1, 0], N); return np.c_[z, *[pchip(np.c_[S[:, 0], S[:, i]])(z) for i in range(1, 5)]]
+def wave(L, y0, y1, pitch, depth, axis, at, out, mat='paint'): # corrugated sheet standing up; axis = run direction, out = +-1
+    n = int(round(L / pitch)); P = []
+    for i in range(n): a = -L / 2 + (i + .0) * L / n; w = L / n; P += [(a + w * .06, 0), (a + w * .36, 0), (a + w * .50, 1), (a + w * .92, 1)]
+    P.append((L / 2, 0)); V = []
+    for u, d in P:
+        for y in (y0, y1): q = at - out * depth * d; V.append((u, y, q) if axis == 'x' else (q, y, u) if axis == 'z' else (u, q, y))
+    F = [[2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1] for i in range(len(P) - 1)]; o = obj('w', V, F, mat); b = bmesh.new(); b.from_mesh(o.data); b.normal_update(); t = {'x': (0, 0, out), 'z': (out, 0, 0), 'y': (0, out, 0)}[axis]; s = sum(f.normal.dot(Vector(t)) for f in b.faces)
+    if s < 0: bmesh.ops.reverse_faces(b, faces=b.faces)
+    b.to_mesh(o.data); b.free(); return o
+def decal(c, r, u, cell, mat='decal'): # quad: centre, half-right vector, half-up vector
+    c, r, u = map(np.array, (c, r, u)); o = obj('dc', [c - r - u, c + r - u, c + r + u, c - r + u], [[0, 1, 2, 3]], mat); l = o.data.uv_layers.new(name='u')
+    for i, q in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))): l.data[i].uv = q
+    o['cell'] = cell; return o
+def lighter(parts, ratio): # weld and thin out for distance
+    dc = [o for o in parts if o.data.uv_layers]; q = join([o for o in parts if not o.data.uv_layers]); fix(q, .002); m = q.modifiers.new('d', 'DECIMATE'); m.ratio = ratio; dg = bpy.context.evaluated_depsgraph_get(); me = bpy.data.meshes.new_from_object(q.evaluated_get(dg)); q.modifiers.clear(); q.data = me; return [q] + dc

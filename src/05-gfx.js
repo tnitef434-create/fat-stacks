@@ -31,7 +31,7 @@ function unpack(f, m, flipV) { // 16-bit positions and uvs, 8-bit normals back t
 const peopleP = track(bin('people')), animP = track(bin('anims'));
 const texCache = {}, pics = {}, picsP = Promise.all(Object.keys(PACKS).filter(n => n.startsWith('tex')).map(async n => { const b = await get(n), h = new DataView(b.buffer).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + h))); for (const k in H) pics[k] = b.subarray(4 + h + H[k][0], 4 + h + H[k][0] + H[k][1]); })); track(picsP);
 function photo(name, { srgb = true, flip = false } = {}) { // a texture that fills itself in when its file arrives
-  if (texCache[name]) return texCache[name]; const t = texCache[name] = new THREE.Texture(); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = LOWQ ? 2 : 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  if (texCache[name]) return texCache[name]; const t = texCache[name] = new THREE.Texture(); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = LOWQ ? 2 : 16; if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   track(picsP.then(async () => { if (!pics[name]) throw new Error('No picture called ' + name); const b = new Blob([pics[name]], { type: 'image/webp' }); pics[name].used = 1; let o = { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: flip ? 'flipY' : 'none' }; let im = await createImageBitmap(b, o); if (LOWQ && im.width > 512) im = await createImageBitmap(b, { ...o, resizeWidth: im.width / 2, resizeHeight: im.height / 2, resizeQuality: 'high' }); t.image = im; t.needsUpdate = true; })); return t;
 }
 function tex(w, h, draw, { srgb = true, repeat = true } = {}) { // a texture drawn in code
@@ -105,9 +105,9 @@ function patch(m, o = {}) { // o: ground, room, macro, glsl hooks
       {vec3 wn=inverseTransformDirection(geometryNormal,viewMatrix);vec4 v_=volAt(vWP+normalize(vWN)*.7+wn*.8);float in_=1.-smoothstep(.0,.05,v_.a);
       ${o.room ? `iblIrradiance*=.35;
       for(int i=0;i<${RLN};i++){vec3 L=uRL[i].xyz-vWP;float d2=dot(L,L);L*=inversesqrt(d2);float nl=max(dot(wn,L),0.)*.8+.2*max(dot(normalize(vWN),L),0.);float at=uRL[i].w/(d2+.6);irradiance+=uRC[i]*nl*at*3.14;vec3 H=normalize(L+normalize(cameraPosition-vWP));float sp=pow(max(dot(wn,H),0.),mix(280.,6.,sqrt(material.roughness)));reflectedLight.directSpecular+=uRC[i]*at*sp*nl*mix(1.2,.06,sqrt(material.roughness))*(material.specularColor*4.+.05);}`
-        : `float sv=clamp(v_.a*1.25+.03,0.,1.);iblIrradiance*=sv*mix(1.75,1.2,uNight);irradiance+=v_.rgb*3.14*mix(uNight,1.,in_)+giAt(vWP+wn*2.4+vec3(0.,.6,0.))*uGK*(1.-in_);radiance=mix(v_.rgb*.55,radiance*mix(.25,1.,sv),clamp(sv*4.,0.,1.));
+        : `float sv=clamp(v_.a*1.25+.03,0.,1.);iblIrradiance*=sv*mix(1.75,1.2,uNight);irradiance+=v_.rgb*3.14*mix(uNight,.20,in_)+giAt(vWP+wn*2.4+vec3(0.,.6,0.))*uGK*(1.-in_);radiance=mix(v_.rgb*mix(.55,.13,in_),radiance*mix(.25,1.,sv),clamp(sv*4.,0.,1.));
       #ifdef USE_CLEARCOAT
-      clearcoatRadiance=mix(v_.rgb*.55,clearcoatRadiance*mix(.4,1.,sv),clamp(sv*4.,0.,1.));
+      clearcoatRadiance=mix(v_.rgb*mix(.55,.13,in_),clearcoatRadiance*mix(.4,1.,sv),clamp(sv*4.,0.,1.));
       #endif`}
       ${o.refl || ''}
       ${o.dyn ? `{vec3 ve=normalize(cameraPosition-vWP);float ro=max(material.roughness,.06),a2=ro*ro*ro*ro;for(int i=0;i<4;i++){if(uKL[i].w<=0.)continue;vec3 L=uKL[i].xyz-vWP;float d2=dot(L,L);L*=inversesqrt(d2);float nl=max(dot(wn,L),0.),at=uKL[i].w/(d2+.5);irradiance+=uKC[i]*nl*at*3.14*uKD;vec3 H=normalize(L+ve);float nh=max(dot(wn,H),0.),q=nh*nh*(a2-1.)+1.,D=min(a2/(3.14*q*q),40.),fr=pow(1.-max(dot(H,ve),0.),5.);reflectedLight.directSpecular+=uKC[i]*at*nl*D*.8*(material.specularColor+(1.-material.specularColor)*fr*.6);}}` : ''}
@@ -158,7 +158,7 @@ function cullTiles(x, z, k = 1) { for (const t of tiled) { const dx = Math.max(t
 function flush() { for (const [mat, zs] of bufs) zs.forEach((B, z) => { if (!B || !B.ni) return; const g = new THREE.BufferGeometry(), n = B.nv, A = (a, k, norm) => new THREE.BufferAttribute(a.slice(0, n * k), k, norm); g.setAttribute('position', A(B.p, 3)); g.setAttribute('normal', A(B.n, 4, true)); g.setAttribute('uv', A(B.u, 2)); g.setAttribute('color', A(B.c, 4, true)); if (B.x) g.setAttribute('aR', A(B.x, 4)); g.setIndex(new THREE.BufferAttribute(n > 65535 ? B.i.slice(0, B.ni) : Uint16Array.from(B.i.subarray(0, B.ni)), 1)); const m = new THREE.Mesh(g, mat); m.castShadow = !mat.userData.noCast; m.receiveShadow = true; if (mat.userData.order) m.renderOrder = mat.userData.order; m.matrixAutoUpdate = false; scene.add(m); if (z >= 32) { m.castShadow &&= !!mat.userData.fineCast; tileOf(m, z - 32, mat.userData.fineFar || 62); } }); bufs.clear(); }
 
 // ---------- scanned props, drawn as instances ----------
-let propFile = null; const propsReady = track(bin('props').then(f => { propFile = f; })), propGeo = {}, propInst = {}; let carFile = null; const carsReady = track(bin('cars').then(f => { carFile = f; }));
+let propFile = null; const propsReady = track(bin('props').then(f => { propFile = f; })), propGeo = {}, propInst = {}; let carFile = null; const carsReady = track(bin('cars').then(f => { carFile = f; })), kitReady = track(bin('kit'));
 function propMat(P, room) {
   const k = (P.mat || P.name) + (room ? 'r' : ''); if (propMats[k]) return propMats[k]; const bulb = /bulb/i.test(P.name), gl = /glass/i.test(P.name), o = room ? { room: true } : {};
   if (bulb) return propMats[k] = glowM(0xffd9a0, 5); if (gl || !P.mat) return propMats[k] = std({ color: gl ? 0xaab4b8 : P.col ?? 0x888888, roughness: .08, metalness: gl ? 0 : .3, transparent: gl, opacity: gl ? .28 : 1, depthWrite: !gl }, o);
