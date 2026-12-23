@@ -4,11 +4,9 @@
 
 **People and their movements:** [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), MIT License, below. Simplified and repacked for the web.
 
-**Sports car:** "Car Concept" by Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, from the [Khronos glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed: simplified, recoloured, logos and licence plate removed.
-
 **Libraries:** [three.js](https://threejs.org) (MIT), [PeerJS](https://peerjs.com) (MIT). **Fonts:** Limelight and Barlow Condensed (SIL Open Font License).
 
-Buildings, the other weapons and vehicles, the sky and all sounds are made by the game's own code.
+The cars, trains, ship, boat, helicopter, armored truck, excavator, dock, traffic lights, gas pumps, bus shelters and roof machinery were modelled for this game in [Blender](https://www.blender.org), along with the rail ballast and dock plank surfaces. The scripts that build them are in `tools/blender`. Buildings, the other weapons, the sky, the weather and all sounds are made by the game's own code.
 
 ## Microsoft Rocketbox licence
 

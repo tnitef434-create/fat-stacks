@@ -15,9 +15,11 @@ Grab cash, crack safes, rob the armored truck, clear out the Vault. Money in you
 ## How it runs
 There is no game server. The first player on a server hosts it from their browser, and someone else takes over if they leave. The page comes from GitHub Pages, the 3D library from jsDelivr, the fonts from Google Fonts, and the free public PeerJS server introduces players to each other. Some school and work networks block direct connections; the game then plays offline with bots.
 
-It needs a desktop browser with a real graphics card for the high settings. Graphics on Auto lowers the resolution when frames get slow.
+It needs a desktop browser with a real graphics card for the high settings. Graphics on Auto lowers the resolution, then the detail, when frames get slow.
 
 ## Change the game
 Edit files in `src/`, then run `node build.mjs`. Prices, loot values, events and round length are at the top of `src/00-core.js`. To try it locally, serve this folder with any web server and open `index.html`. Add `?solo` to play offline.
+
+The vehicle and street models in `assets/kit.bin` and `assets/cars.bin` come from the Python scripts in `tools/blender`, which run in Blender 5 without opening its window.
 
 Credits and licences are in [CREDITS.md](CREDITS.md).
