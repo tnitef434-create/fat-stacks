@@ -1,0 +1,4 @@
+$('tip').textContent = 'Building the city'; await new Promise(r => setTimeout(r, 20)); flush(); await propsReady; flushProps(); bakeVolume();
+{ // warm reflections for indoor surfaces
+  const s = new THREE.Scene(), b = (w, h, d, x, y, z, c, k = 1) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: C(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); s.add(m); }; b(20, .2, 20, 0, -3, 0, 0x3a2a20); b(20, .2, 20, 0, 5, 0, 0x5a4632); for (const [x, z, w, d] of [[-10, 0, .2, 20], [10, 0, .2, 20], [0, -10, 20, .2], [0, 10, 20, .2]]) b(w, 8, d, x, 1, z, 0x4a2c1e); for (let i = 0; i < 9; i++) b(1.1, .3, 1.1, -6 + (i % 3) * 6, 4.4, -6 + (i / 3 | 0) * 6, 0xffcf94, 9); for (const x of [-9.7, 9.7]) for (const z of [-5, 0, 5]) b(.2, 1.6, .5, x, 1.4, z, 0xffb060, 4);
+  const e = pmrem.fromScene(s, .03).texture; for (const m of roomMats) { m.envMap = e; m.envMapIntensity = 1; m.needsUpdate = true; } }
