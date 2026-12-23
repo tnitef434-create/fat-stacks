@@ -5,7 +5,7 @@ slots.forEach((s, i) => { s.gen = 0; s.alive = s.tier < 3; s.resp = 0; s.got = -
 const players = new Map(), input = { x: 0, z: 0, jump: false, sprint: false, slide: false, fire: false, ads: false };
 let me = null; const gotDrops = new Set();
 const isHost = () => Net.host;
-const F = { AIR: 1, SLIDE: 2, DASH: 4, DEAD: 8, AIM: 16, CLIMB: 32, SAFE: 64, RELOAD: 128, OUT: 256, SPRINT: 512, ROOM: 1024 };
+const F = { AIR: 1, SLIDE: 2, DASH: 4, DEAD: 8, AIM: 16, CLIMB: 32, SAFE: 64, RELOAD: 128, OUT: 256, SPRINT: 512, ROOM: 1024, JOB: 2048 };
 function newPlayer(id, name, bot) { // id is the seat, 0 to 19
   return { id, name, bot: !!bot, look: 0, skin: 0, lvl: 1, p: V(0, .15, 0), v: V(0, 0, 0), yaw: 0, pitch: 0, vp: V(0, .15, 0), vyaw: 0, vpitch: 0, vv: V(0, 0, 0), snaps: [], flags: 0, carry: 0, bank: 0, score: 0, hp: 100, up: [0, 0, 0, 0, 0, 0], guns: 1, gun: 0, ammo: GUNS.map(g => GUN[g].mag), spare: GUNS.map(g => GUN[g].mag * SPARE), rl: 0, rlD: 1, sc: 0, seenSc: 0, stolen: 0, bigBag: 0, busts: 0, outs: 0, combo: 0, comboT: 0, gr: true, coyote: 0, dead: 0, safeT: 0, dashT: 0, dashCd: 0, shotAt: -9, hurtAt: -9, slideT: 0, seen: now(), heat: 0, ads: 0, climb: null, mant: null, car: 0, out: 0, t0: now() };
 }
@@ -24,10 +24,10 @@ let spawnCells = [];
 function streetSpawn(P) { let best = null, bs = -1; for (let k = 0; k < 16; k++) { const c = pick(spawnCells), d = Math.min(60, ...[...players.values()].filter(O => O !== P && !O.dead).map(O => Math.hypot(O.p.x - c[0], O.p.z - c[1]))) + Math.random() * 12; if (d > bs) { bs = d; best = c; } } return { x: best[0], y: .3, z: best[1], yaw: Math.atan2(best[0], best[1]) + rnd(-.6, .6) }; }
 function safeSpawn(P) { const L = [...shell.safe].sort((a, b) => Math.hypot(a.x - P.p.x, a.z - P.p.z) - Math.hypot(b.x - P.p.x, b.z - P.p.z)), s = L[Math.random() < .7 ? 0 : 1]; return { x: s.x + rnd(-1.3, 1.1), y: .2, z: s.z + rnd(-1.4, 1.2), yaw: s.s < 0 ? Math.PI : 0 }; }
 function spawn(P, home) { const s = home ? safeSpawn(P) : streetSpawn(P); P.p.set(s.x, s.y, s.z); P.v.set(0, 0, 0); P.yaw = s.yaw; P.pitch = 0; P.dead = 0; P.hp = 100; P.safeT = now() + 3; P.climb = P.mant = null; P.snaps.length = 0; P.path = null; P.goal = null; P.gr = true; P.rl = 0; P.vp.copy(P.p); P.camY = undefined; if (P.bot || P === me) refill(P); }
-function resetFor(P) { Object.assign(P, { carry: 0, score: 0, stolen: 0, bigBag: 0, busts: 0, outs: 0, combo: 0, incT: 0, out: 0, t0: now() }); spawn(P); if (P === me) { Goals.start(); G.rewarded = false; G.bonus = false; } }
+function resetFor(P) { Object.assign(P, { carry: 0, score: 0, stolen: 0, bigBag: 0, busts: 0, outs: 0, combo: 0, incT: 0, out: 0, job: null, ck: null, t0: now() }); spawn(P); if (P === me) { Goals.start(); G.rewarded = false; G.bonus = false; } }
 
 // ---------- loot ----------
-const lootType = i => { const s = slots[i], h = hash(G.seed, i, s.gen), o = TIERS[s.tier]; let t = h < o[0] ? 0 : h < o[1] ? 1 : h < o[2] ? 2 : 3; if (t < 2 && s.tier === 0 && rushAt(G.t)) t = 2; return t; };
+const lootType = i => { const s = slots[i], h = hash(G.seed, i, s.gen), o = TIERS[s.tier]; let t = h < o[0] ? 0 : h < o[1] ? 1 : h < o[2] ? 2 : 3; return t; };
 const luck = P => 1 + P.up[4] * .12;
 const comboMul = P => 1 + Math.min(P.combo, 25) * .04;
 function gain(P, v, type, x, y, z, plain) {
@@ -72,14 +72,15 @@ function onEvent(src, [k, ...a], local) {
     case 'sf': { const s = safes[a[0]], v = safeV[a[0]]; if (!s) break; if (v) { v.sh = 1; spark(s.x, s.y + .7, s.z, 5, [1, .8, .4], 4, .3); } if (H && s.hp > 0) { s.hp -= clamp(+a[1] || 0, 0, 160); if (s.hp <= 0) { s.resp = G.t + 70; hostDrop(s.x, s.y, s.z, Math.round(rnd(12, 28)) * 100 * nightMul(G.t), 8, 1.1, 2.8); } } break; }
     case 'tk': if (H && G.truckHp > 0) { G.truckHp -= clamp(+a[0] || 0, 0, 160); const t = truckAt(G.t); if (G.truckHp <= 0) { G.truckHp = 0; G.truckT = G.t + 60; hostDrop(t.x, .1, t.z, 9000 * nightMul(G.t), 14, 1.5, 6); } else if (Math.random() < .25) hostDrop(t.x, .1, t.z, 160 * nightMul(G.t), 1, 2, 4); } break;
     case 'bd': Hit.took(src, a); break;
+    case 'ao': case 'at': case 'ph': case 'jd': Earn.event(k, S, a, H); break;
     case 'ch': if (S && save.chat) UI.feed([S, String(a[0]).replace(/[\u0000-\u001f]/g, '').slice(0, 80)], 'chat', 9); break;
   }
 }
 function hurt(P, dmg, from, dx, dz, how) {
   if (P.dead || P.out || now() < P.safeT || G.phase !== 'play' || P.room) return; dmg *= 1 - P.up[2] * .1; P.hp -= dmg; P.hurtAt = now(); P.v.x += dx * 1.6; P.v.z += dz * 1.6; P.lastBy = from;
-  const O = players.get(from); if (P.bot && O && O !== P) { P.grudge = from; P.grudgeT = now() + 14; P.tgtT = 0; } const bust = P.hp <= 0; let loss = bust ? P.carry : Math.round(P.carry * Math.min(.12, dmg / 400));
+  const O = players.get(from); if (P.bot && O && O !== P) { P.grudge = from; P.grudgeT = now() + 14; P.tgtT = 0; } const bust = P.hp <= 0; let loss = bust ? P.carry + Earn.lost(P) : /* a case bursts open: half of what it was worth is on the street */ Math.round(P.carry * Math.min(.12, dmg / 400));
   if (P === me) { Snd.hurt(dmg); shake = Math.min(1, shake + dmg / 55); if (O && O !== P) UI.hitFrom(at(O)); if (loss > 0 && !bust) UI.pop('-' + money(loss), '#ff8a7a'); }
-  if (loss > 0) { P.carry -= loss; P.spT = now() + 1.6; emit(P, ['d', R10(P.p.x), R10(P.p.y), R10(P.p.z), loss, bust ? 12 : 2]); }
+  if (loss > 0) { P.carry = Math.max(0, P.carry - loss); P.spT = now() + 1.6; emit(P, ['d', R10(P.p.x), R10(P.p.y), R10(P.p.z), loss, bust ? 12 : 2]); }
   if (bust) { P.hp = 0; P.dead = now() + 4; P.combo = 0; P.climb = P.mant = null; emit(P, ['bs', from, loss, how | 0]); if (P === me) { Snd.down(); UI.deadBy(O && O !== P ? O : null, loss, HOW[how | 0]); } }
 }
 
@@ -206,4 +207,4 @@ function upkeep(P, dt) {
   if (!vaultOpenAt(G.t) && Math.abs(P.p.x) < 5.9 && Math.abs(P.p.z) < 5.9 && P.p.y < 5) { const k = Math.abs(P.p.x) > Math.abs(P.p.z); P.p.set(k ? Math.sign(P.p.x) * 9 : clamp(P.p.x, -2, 2), .3, k ? clamp(P.p.z, -2, 2) : (Math.sign(P.p.z) || 1) * 9); P.v.set(0, 3, 0); P.path = null; if (P === me) UI.note('Locked out', 'Security threw you out of the Vault'); }
   gunTick(P, dt);
 }
-const setFlags = P => { P.flags = (P.gr ? 0 : F.AIR) | (P.sliding ? F.SLIDE : 0) | (P.dashT > now() ? F.DASH : 0) | (P.dead ? F.DEAD : 0) | (P.aiming ? F.AIM : 0) | (P.climb ? F.CLIMB : 0) | (P.safeT > now() ? F.SAFE : 0) | (P.rl > 0 ? F.RELOAD : 0) | (P.sprinting ? F.SPRINT : 0) | (P.room ? F.ROOM : 0) | (P.out ? F.OUT : 0); };
+const setFlags = P => { P.flags = (P.gr ? 0 : F.AIR) | (P.sliding ? F.SLIDE : 0) | (P.dashT > now() ? F.DASH : 0) | (P.dead ? F.DEAD : 0) | (P.aiming ? F.AIM : 0) | (P.climb ? F.CLIMB : 0) | (P.safeT > now() ? F.SAFE : 0) | (P.rl > 0 ? F.RELOAD : 0) | (P.sprinting ? F.SPRINT : 0) | (P.room ? F.ROOM : 0) | (P.out ? F.OUT : 0) | (P.job ? F.JOB : 0); };

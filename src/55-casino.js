@@ -6,11 +6,11 @@ function winnings(v, x, z, big) { me.carry += v; UI.pop('+' + money(v), '#ffd34d
 const Use = {
   cur: null, bet: 1,
   find() { // the closest thing within reach
-    if (!me || me.dead || me.out || G.phase !== 'play' || !me.room) return null; let b = null, bd = 9; const x = me.p.x, z = me.p.z; for (const s of spots) { const d = Math.hypot(s.x - x, s.z - z); if (d < s.r && d < bd && Math.abs(s.y - me.p.y) < 1) { bd = d; b = s; } } if (!b && me.room.k === 'casino') slotM.forEach((m, i) => { if (m.npc) return; const d = Math.hypot(m.x + Math.sin(m.ry) * .95 - x, m.z + Math.cos(m.ry) * .95 - z); if (d < .95 && d < bd) { bd = d; b = m.spot ||= { k: 'slot', i, m }; } }); return b;
+    if (!me || me.dead || me.out || G.phase !== 'play') return null; if (!me.room) return Earn.near(me); let b = null, bd = 9; const x = me.p.x, z = me.p.z; for (const s of spots) { const d = Math.hypot(s.x - x, s.z - z); if (d < s.r && d < bd && Math.abs(s.y - me.p.y) < 1) { bd = d; b = s; } } if (!b && me.room.k === 'casino') slotM.forEach((m, i) => { if (m.npc) return; const d = Math.hypot(m.x + Math.sin(m.ry) * .95 - x, m.z + Math.cos(m.ry) * .95 - z); if (d < .95 && d < bd) { bd = d; b = m.spot ||= { k: 'slot', i, m }; } }); return b;
   },
   step() { const s = this.find(); if (s !== this.cur) { if (this.cur?.k === 'bj') BJ.leave(); this.cur = s; if (s && s.k !== 'gun') Snd.ui(); } },
   prompt() { // what the screen shows: [key, text, right side, usable]
-    const s = this.cur; if (!s) return null; const W = wallet(me), bet = ['Wheel', 'Bet', BETS[this.bet] === 'All in' ? 'All in, ' + money(W) : money(BETS[this.bet]), W >= Math.max(100, stakeOf())];
+    const s = this.cur; if (!s) return null; if (s.k === 'atm' || s.k === 'phone') return Earn.prompt(s); const W = wallet(me), bet = ['Wheel', 'Bet', BETS[this.bet] === 'All in' ? 'All in, ' + money(W) : money(BETS[this.bet]), W >= Math.max(100, stakeOf())];
     if (s.k === 'gun') { const g = GUN[GUNS[s.i]], o = owns(me, s.i), D = Math.min(100, Math.round(g.dmg * (g.pel || 1) / 1.1)), R = Math.min(100, Math.round(100 / g.rate / 14)), A = Math.round(100 - g.ads * 1500); return { t: g.n, s: g.d, stats: [['Damage', D], ['Fire rate', R], ['Accuracy', clamp(A, 12, 100)], ['Magazine', Math.min(100, g.mag * 3)]], rows: [['E', o ? (me.gun === s.i ? 'In your hands' : 'Take it') : 'Buy', o ? '' : money(g.cost), o || W >= g.cost]] }; }
     if (s.k === 'bench') return { t: 'Workbench', s: 'Upgrades stay with you', rows: UPS.map((u, i) => { const c = upgradeCost(me, i); return [String(i + 1), u.n, c === Infinity ? 'Maxed' : money(c), c !== Infinity && W >= c, me.up[i], u.d]; }) };
     if (s.k === 'stash') return { t: 'Stash', s: 'Ammo for every gun you own', rows: [['E', 'Restock', '', true]] };
@@ -19,7 +19,7 @@ const Use = {
     if (s.k === 'bj') return BJ.panel(bet); if (s.k === 'rl') return RL.panel(bet); return null;
   },
   key(code) { // true when the key was used here
-    const s = this.cur; if (!s) return false; const e = code === 'KeyE', n = /^(?:Digit|Numpad)([1-9])$/.exec(code); if (s.k === 'bj') return BJ.key(code); if (s.k === 'rl') return RL.key(code);
+    const s = this.cur; if (!s) return false; if (s.k === 'atm' || s.k === 'phone') { if (code !== 'KeyE') return false; Earn.use(s); return true; } const e = code === 'KeyE', n = /^(?:Digit|Numpad)([1-9])$/.exec(code); if (s.k === 'bj') return BJ.key(code); if (s.k === 'rl') return RL.key(code);
     if (s.k === 'bench' && n && n[1] <= 6) { const i = n[1] - 1, c = upgradeCost(me, i); if (buyUp(me, i)) { Snd.buy(); UI.note(UPS[i].n + ' level ' + me.up[i], UPS[i].d); Goals.on('up', 1); } else { Snd.nope(); UI.note(c === Infinity ? 'Already at the top level' : 'You need ' + money(c - wallet(me)) + ' more', ''); } return true; }
     if (!e) return false; if (s.k === 'gun') { const i = s.i, had = owns(me, i); if (buyGun(me, i)) { had ? Snd.draw() : Snd.buy(); if (!had) { UI.note(GUN[GUNS[i]].n + ' is yours', 'You keep it, even after you leave'); Goals.on('gun', 1); } } else { Snd.nope(); UI.note('You need ' + money(GUN[GUNS[i]].cost - wallet(me)) + ' more', 'Grab cash and extract it'); } }
     if (s.k === 'stash') { refill(me); me.hp = 100; Snd.reload('rifle', 1.2); UI.note('Restocked', ''); } if (s.k === 'cash') { if (G.bonus) Snd.nope(); else { G.bonus = true; winnings(pick([300, 500, 500, 800, 1200, 2500]), 50, -60.5); } } if (s.k === 'slot') spinSlot(s.i); return true;

@@ -54,14 +54,14 @@ const INCOME = [0, 3, 8, 20, 45];
 const EVENTS = [
   { t: 50, n: 'Money rain', d: 'Get to the plaza', k: 'rain' },
   { t: 110, n: 'The Vault is open', s: 'Vault opens', d: 'Gold in the middle. 25 seconds.', k: 'vault' },
-  { t: 190, n: 'Gold rush', d: 'Street coins turn to gold for 25 seconds', k: 'rush' },
+  { t: 190, n: 'Gold rush', d: 'Cash machines pay out in gold for 45 seconds', k: 'rush' },
   { t: 250, n: 'The Vault is open', s: 'Vault opens', d: 'Gold in the middle. 25 seconds.', k: 'vault' },
   { t: 320, n: 'Money rain', d: 'Get to the plaza', k: 'rain' },
   { t: 390, n: 'The Vault is open', s: 'Vault opens', d: 'Gold in the middle. 25 seconds.', k: 'vault' },
   { t: 465, n: 'Night rush', d: 'Everything you grab pays double', k: 'night' },
   { t: 505, n: 'Last Vault', s: 'Vault opens for the last time', d: 'Grab it, then run for an extraction', k: 'vault' }];
 const VOPEN = 25, vaultOpenAt = t => EVENTS.some(e => e.k === 'vault' && t >= e.t && t < e.t + VOPEN);
-const rushAt = t => t >= 190 && t < 215;
+const rushAt = t => t >= 190 && t < 235;
 const nightMul = t => t >= 465 ? 2 : 1;
 const LAST = 75; // the final minute or so: exits reopen fast
 const SKINS = [['Factory', 1, 0xf4efe2, 0xff5a4e], ['Rosso', 2, 0xb02a34, 0x2a2c30], ['Midnight', 4, 0x26305e, 0x15181f], ['Chrome', 7, 0xdfe6ee, 0x9aa2ac], ['Solid gold', 11, 0xffc23a, 0xe8b04a]];

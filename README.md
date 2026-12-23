@@ -4,10 +4,12 @@ A first-person money grab in the browser. One city, 20 players, ten minutes.
 
 **Play:** https://tnitef434-create.github.io/fat-stacks/
 
-Grab cash, crack safes, rob the armored truck, clear out the Vault. Money in your bag is at risk until you extract. Hold an extraction point for 20 seconds while its alarm rings, and you leave the city with everything you carry. The bigger the bag, the bigger the bonus.
+Break into cash machines, deliver cases for ringing payphones, crack safes, rob the armored truck, clear out the Vault. Money in your bag is at risk until you extract. Hold an extraction point for 20 seconds while its alarm rings, and you leave the city with everything you carry. The bigger the bag, the bigger the bonus.
 
 - **Public server.** Press Play and you land on P1. If P1 is full you go to P2, and so on. Private rooms work too: open one and send the link.
 - **20 seats.** 18 for people, 2 always filled by bots. Bots loot, shop, shoot and extract like players do.
+- **Cash machines.** Hold E to break one open, then take the bundles one by one while the alarm rings and shows everyone where you are.
+- **Payphones.** Answer one that rings and carry a case to a parked car before the time runs out. Everyone sees you on the map, and if you get busted the case bursts open.
 - **Three extraction points.** Helipad, rail yard and dock. Each getaway is filmed: you run for the helicopter, jump a moving freight train or take the wheel of a speedboat while the police arrive too late.
 - **The street fights back.** Trees splinter, car windows shatter and alarms go off, hydrants burst, street lamps go dark, and red fuel barrels, gas pumps and shot-up cars explode. Everyone on the server sees the same damage, and it is put right after a while or at the next round.
 - **Fountain Park.** A stone fountain among cherry blossom, flower beds and rose arches. People read, nap, picnic, juggle and play guitar there, run when shots are fired, and open umbrellas in the rain.
