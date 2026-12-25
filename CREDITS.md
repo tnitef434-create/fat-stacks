@@ -8,6 +8,8 @@
 
 **Menu music:** "Mission Complete - Money Game" (Treblo), supplied by the owner of this project. It is not covered by the licences above.
 
+**Alley wall vents:** model supplied by the owner of this project, simplified for the web by `tools/blender/wallvent.py`. Not covered by the licences above.
+
 **Libraries:** [three.js](https://threejs.org) (MIT), [PeerJS](https://peerjs.com) (MIT). **Fonts:** Limelight and Barlow Condensed (SIL Open Font License).
 
 The cars, trains, ship, boat, helicopter, armored truck, excavator, dock, traffic lights, gas pumps, bus shelters, shopfronts and roof machinery were modelled for this game in [Blender](https://www.blender.org), along with the rail ballast and dock plank surfaces. The scripts that build them are in `tools/blender`. Buildings, the other weapons, the sky, the weather, the street dirt and the casino and menu sounds are made by the game's own code.
