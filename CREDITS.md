@@ -8,6 +8,8 @@
 
 **Menu music:** "Mission Complete - Money Game" (Treblo), supplied by the owner of this project. It is not covered by the licences above.
 
+**Water cooler:** model and animation made by the owner of this project. Not covered by the licences below or above.
+
 **Alley wall vents:** model supplied by the owner of this project, simplified for the web by `tools/blender/wallvent.py`. Not covered by the licences above.
 
 **Libraries:** [three.js](https://threejs.org) (MIT), [PeerJS](https://peerjs.com) (MIT). **Fonts:** Limelight and Barlow Condensed (SIL Open Font License).

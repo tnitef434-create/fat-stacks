@@ -316,7 +316,7 @@ const LOWQ = save.qual === 'low' || WEAK && save.qual === 'auto', TAU = Math.PI 
 const ASSET = location.protocol === 'file:' ? 'https://tnitef434-create.github.io/fat-stacks/assets/' : 'assets/'; // a saved copy borrows the art from the site
 
 // ---------- loading: everything waits on this list ----------
-const PACKS = {"anims":["edb7ee46",417047],"cars":["2b6e2b92",3218676],"kit":["a91878de",5461075],"people":["2e4f2e69",1051915],"props":["d1689527",1461145],"snd":["53e7dc80",6998160],"tex0":["2835a548",3956733],"tex1":["999d5eb2",3959770],"tex2":["94cf00d6",3958161],"tex3":["aa4c6501",3958147],"tex4":["a8079784",661156]}, CDN = 'https://cdn.jsdelivr.net/gh/tnitef434-create/fat-stacks@main/assets/'; // name: [version, bytes]
+const PACKS = {"anims":["edb7ee46",417047],"cars":["2b6e2b92",3218676],"cooler":["a456e0cd",678817],"kit":["a91878de",5461075],"people":["2e4f2e69",1051915],"props":["d1689527",1461145],"snd":["53e7dc80",6998160],"tex0":["2835a548",3956733],"tex1":["999d5eb2",3959770],"tex2":["94cf00d6",3958161],"tex3":["aa4c6501",3958147],"tex4":["a8079784",661156]}, CDN = 'https://cdn.jsdelivr.net/gh/tnitef434-create/fat-stacks@main/assets/'; // name: [version, bytes]
 const loads = [], track = p => { loads.push(p); return p; }, loadAll = Object.values(PACKS).reduce((a, p) => a + p[1], 0); let loadGot = 0;
 async function get(n) { // a file, however shaky the line: four tries at the site, then a mirror
   const [v, size] = PACKS[n]; let err; for (let k = 0; k < 6; k++) { let mine = 0; if (k) await new Promise(r => setTimeout(r, 350 * 2 ** Math.min(k, 4))); try {
@@ -2660,6 +2660,30 @@ const Chopper = (() => {
   g.spin = (T_, dt) => { disc.rotation.y = T_ * 7; T.rotation.x += 60 * dt; }; g.lodr = d => body.lod(d); return g;
 })();
 
+// ===== 39-cooler.js =====
+// ---------- the owner's own water cooler: safehouses and the casino, with its bubbles moving ----------
+const Cooler = (() => {
+  const S = 1.1, SPOTS = shell.safe.map(sh => { const f = sh.s < 0 ? 1 : -1; return { x: sh.x + f * 5.66, z: sh.z + f * 3.7, ry: f > 0 ? -Math.PI / 2 : Math.PI / 2 }; }); SPOTS.push({ x: 59.6, z: -35.62, ry: Math.PI });
+  for (const c of SPOTS) { const nx = Math.sin(c.ry), nz = Math.cos(c.ry); solid(c.x, 0, c.z, .38, 1.6, .38); spots.push({ k: 'water', c, x: c.x + nx * .75, z: c.z + nz * .75, y: .15, r: 1.05, tx: c.x, ty: 1.1, tz: c.z }); c.g = new THREE.Group(); c.g.position.set(c.x, .155, c.z); c.g.rotation.y = c.ry; c.g.scale.setScalar(S); c.g.visible = false; scene.add(c.g); }
+  const C = (r, g, b) => new THREE.Color(r, g, b), M = (color, roughness, metalness = 0, o = {}) => std({ color, roughness, metalness, ...o }, inRoom), clear = (c, opacity, r) => M(c, r, 0, { transparent: true, opacity, depthWrite: false });
+  const MAT = { 'Porcelain white ABS': M(C(.78, .745, .68), .28), 'Air pockets': M(C(.62, .84, 1), .085, .35), Rubber: M(C(.007, .009, .012), .52), 'Satin stainless': M(C(.63, .62, .58), .24, .94), 'Charcoal PC': M(C(.032, .035, .041), .36), Cold: M(C(.018, .122, .49), .25), Hot: M(C(.58, .026, .023), .25), 'Polished chrome': M(C(.79, .81, .82), .12, 1), 'Blue polycarbonate': clear(C(.57, .84, .97), .28, .065), 'Filled vessel': clear(C(.2, .58, .86), .42, .048), Meniscus: clear(C(.78, .93, 1), .45, .05), 'Pilot light': M(C(.12, .8, .025), .16, 0, { emissive: C(.15, 1, .03), emissiveIntensity: 1.6 }), 'Pilot light.001': M(C(.95, .09, .015), .16, 0, { emissive: C(1, .09, .016), emissiveIntensity: 1.9 }) };
+  let mix = null, root = null, air = [], fast = 0, next = 0; const inst = [];
+  track(get('cooler').then(async z => {
+    const buf = await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); for (const m of Object.values(MAT)) if (!m.envMap) { m.envMap = RM.gold.envMap; m.envMapIntensity = 1; }
+   
+    const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), g = await new GLTFLoader().parseAsync(buf, ''), by = {}; root = g.scene; root.updateMatrixWorld(true);
+    root.traverse(o => { if (!o.isMesh) return; const m = o.material.name; if (m === 'Air pockets') { air.push(o); return; } const q = o.geometry.clone(); for (const k in q.attributes) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k); (by[m] ||= []).push(q.applyMatrix4(o.matrixWorld)); });
+    const ball = new THREE.SphereGeometry(.001, 12, 8); ball.deleteAttribute('uv');
+    for (const m in by) by[m] = mergeGeometries(by[m]);
+    for (const c of SPOTS) { for (const m in by) { const o = new THREE.Mesh(by[m], MAT[m]); o.receiveShadow = !MAT[m].transparent; if (MAT[m].transparent) o.renderOrder = m === 'Filled vessel' ? 2 : 3; c.g.add(o); } const b = new THREE.InstancedMesh(ball, MAT['Air pockets'], air.length); b.frustumCulled = false; b.instanceMatrix.setUsage(THREE.DynamicDrawUsage); c.g.add(b); c.b = b; }
+    mix = new THREE.AnimationMixer(root); for (const a of g.animations) mix.clipAction(a).play();
+  }).catch(e => console.warn('water cooler', e)));
+  return { SPOTS, air,
+    step(T, dt) { let on = null; for (const c of SPOTS) { c.g.visible = Math.hypot(c.x - cam.position.x, c.z - cam.position.z) < (c.ry === Math.PI ? 26 : 14); if (c.g.visible) on = c; } if (!on || !mix) return; mix.update(dt * (T < fast ? 2.6 : 1)); root.updateMatrixWorld(true); for (const c of SPOTS) if (c.g.visible) { air.forEach((o, i) => c.b.setMatrixAt(i, o.matrixWorld)); c.b.instanceMatrix.needsUpdate = true; } },
+    prompt() { const w = Math.ceil(next - now()); return { t: 'Water cooler', s: 'Cold water, gives back some health', rows: [['E', w > 0 ? 'Drink again in ' + w + ' s' : 'Drink', '', w <= 0]] }; },
+    use() { const T = now(); if (T < next) { Snd.nope(); return; } next = T + 20; fast = T + 3; me.hp = Math.min(100, me.hp + 35); Snd.ui(); UI.note('Refreshing', 'Health topped up'); } };
+})();
+
 // ===== 40-net.js =====
 // ---------- multiplayer transport ----------
 // One player's browser hosts each server; everyone else talks to it directly (WebRTC).
@@ -2668,7 +2692,7 @@ const Chopper = (() => {
 // for positions (small binary packets, where only the newest matters).
 //   p2p   - WebRTC between players, introduced by the free PeerJS service
 //   local - BroadcastChannel, for testing in tabs of one browser (?local=CODE)
-const NETV = 'v13', SERVERS = 4, wait = ms => new Promise(f => setTimeout(f, ms));
+const NETV = 'v14', SERVERS = 4, wait = ms => new Promise(f => setTimeout(f, ms));
 const Net = {
   kind: 'solo', room: '', k: 0, host: true, links: new Map(), up: null, T: null, gen: 0, busy: false,
   onLink() {}, onText() {}, onBin() {}, onGone() {}, onLost() {},
@@ -3485,6 +3509,7 @@ const Use = {
     const s = this.cur; if (!s) return null; if (s.k === 'atm' || s.k === 'phone') return Earn.prompt(s); if (QK.has(s.k)) return Stealth.prompt(s); const W = wallet(me), bet = ['Wheel', 'Bet', BETS[this.bet] === 'All in' ? 'All in, ' + money(W) : money(BETS[this.bet]), W >= Math.max(100, stakeOf())];
     if (s.k === 'gun') { const g = GUN[GUNS[s.i]], o = owns(me, s.i), D = Math.min(100, Math.round(g.dmg * (g.pel || 1) / 1.1)), R = Math.min(100, Math.round(100 / g.rate / 14)), A = Math.round(100 - g.ads * 1500); return { t: g.n, s: g.d, stats: [['Damage', D], ['Fire rate', R], ['Accuracy', clamp(A, 12, 100)], ['Magazine', Math.min(100, g.mag * 3)]], rows: [['E', o ? (me.gun === s.i ? 'In your hands' : 'Take it') : 'Buy', o ? '' : money(g.cost), o || W >= g.cost]] }; }
     if (s.k === 'bench') return { t: 'Workbench', s: 'Upgrades stay with you', rows: UPS.map((u, i) => { const c = upgradeCost(me, i); return [String(i + 1), u.n, c === Infinity ? 'Maxed' : money(c), c !== Infinity && W >= c, me.up[i], u.d]; }).concat([['7', 'Silencer', me.sup ? 'Yours' : money(SILP), !me.sup && W >= SILP, undefined, 'Shots carry 9 metres instead of 60']]) };
+    if (s.k === 'water') return Cooler.prompt();
     if (s.k === 'stash') return { t: 'Stash', s: 'Ammo for every gun you own', rows: [['E', 'Restock', '', true]] };
     if (s.k === 'cash') return { t: 'Cashier', s: G.bonus ? 'You already had this round\u2019s welcome money' : 'One welcome envelope per round', rows: [['E', G.bonus ? 'Come back next round' : 'Open the envelope', '', !G.bonus]] };
     if (s.k === 'slot') return { t: THEMES[s.m.th][0].toLowerCase().replace(/^./, c => c.toUpperCase()), s: 'Three of a kind pays 2x to 50x', rows: [['E', slotV[s.i].busy ? 'Spinning' : 'Spin', '', !slotV[s.i].busy && W >= 100], bet] };
@@ -3494,7 +3519,7 @@ const Use = {
     const s = this.cur; if (!s) return false; if (QK.has(s.k)) return Stealth.key(s, code); if (s.k === 'atm' || s.k === 'phone') { if (code !== 'KeyE') return false; Earn.use(s); return true; } const e = code === 'KeyE', n = /^(?:Digit|Numpad)([1-9])$/.exec(code); if (s.k === 'bj') return BJ.key(code); if (s.k === 'rl') return RL.key(code);
     if (s.k === 'bench' && n && n[1] === '7') { if (me.sup) { Snd.nope(); UI.note('You already own it', 'Press X to screw it on or off'); } else if (pay(me, SILP)) { me.sup = 1; me.sil = 1; keep(); Snd.buy(); UI.note('Silencer', 'It fits every gun. Press X to screw it on or off.'); } else { Snd.nope(); UI.note('You need ' + money(SILP - wallet(me)) + ' more', ''); } return true; }
     if (s.k === 'bench' && n && n[1] <= 6) { const i = n[1] - 1, c = upgradeCost(me, i); if (buyUp(me, i)) { Snd.buy(); UI.note(UPS[i].n + ' level ' + me.up[i], UPS[i].d); Goals.on('up', 1); } else { Snd.nope(); UI.note(c === Infinity ? 'Already at the top level' : 'You need ' + money(c - wallet(me)) + ' more', ''); } return true; }
-    if (!e) return false; if (s.k === 'gun') { const i = s.i, had = owns(me, i); if (buyGun(me, i)) { had ? Snd.draw() : Snd.buy(); if (!had) { UI.note(GUN[GUNS[i]].n + ' is yours', 'You keep it, even after you leave'); Goals.on('gun', 1); } } else { Snd.nope(); UI.note('You need ' + money(GUN[GUNS[i]].cost - wallet(me)) + ' more', 'Grab cash and extract it'); } }
+    if (!e) return false; if (s.k === 'water') { Cooler.use(); return true; } if (s.k === 'gun') { const i = s.i, had = owns(me, i); if (buyGun(me, i)) { had ? Snd.draw() : Snd.buy(); if (!had) { UI.note(GUN[GUNS[i]].n + ' is yours', 'You keep it, even after you leave'); Goals.on('gun', 1); } } else { Snd.nope(); UI.note('You need ' + money(GUN[GUNS[i]].cost - wallet(me)) + ' more', 'Grab cash and extract it'); } }
     if (s.k === 'stash') { refill(me); me.hp = 100; Snd.reload('rifle', 1.2); UI.note('Restocked', ''); } if (s.k === 'cash') { if (G.bonus) Snd.nope(); else { G.bonus = true; winnings(pick([300, 500, 500, 800, 1200, 2500]), 50, -60.5); } } if (s.k === 'slot') spinSlot(s.i); return true;
   },
   wheel(d) { const s = this.cur; if (!s || !['slot', 'bj', 'rl'].includes(s.k)) return false; this.bet = clamp(this.bet + d, 0, BETS.length - 1); Snd.ui(); return true; }
@@ -3983,7 +4008,7 @@ function drawWorld(T, dt) {
   steamT -= dt; if (steamT < 0) { steamT = .16; for (const [x, z] of steam) if (Math.abs(x - cx) + Math.abs(z - cz) < 80) puff(x + rnd(-.2, .2), .1, z + rnd(-.2, .2), { vy: rnd(.8, 1.3), vx: .35 + rnd(-.1, .1), vz: rnd(-.12, .12), l: 3.4, s0: .35, s1: 3.0, a: .20 }); }
   FTN.step(T, dt);
   shell.safe.forEach((s, i) => { wallG[i].visible = Math.hypot(s.x - cx, s.z - cz) < 15; }); if (T > tvAt) { tvAt = T + .12; if (screens.some(s => Math.hypot(s.x - cx, s.z - cz) < 16)) drawTV(T); }
-  casinoStep(T, dt); Earn.draw(T, dt); Police.draw(T, dt);
+  casinoStep(T, dt); Cooler.step(T, dt); Earn.draw(T, dt); Police.draw(T, dt);
 }
 const surfAt = (x, z, y, r) => r ? r.k === 'casino' ? 'carpet' : 'wood' : y > 2.4 ? 'tile' : Math.hypot(x - FTN.x, z - FTN.z) < 3.05 && y < .7 ? 'wet' : Math.hypot(x - FTN.x, z - FTN.z) < FTN.ring ? 'tile' : Math.hypot(x + 50, z - 50) < 19 ? 'grass' : Math.abs(x) < 24 && Math.abs(z) < 24 ? 'tile' : Math.random() < .35 * U.wet.value ? 'wet' : 'street';
 
@@ -4091,7 +4116,7 @@ try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMe
 
 // ---------- start ----------
 G.t = 97; wireMenu(); await Promise.all(loads); splitMats(); try { await Promise.race([document.fonts.load('400 40px Limelight'), new Promise(r => setTimeout(r, 2500))]); } catch {} $('loadBar').style.width = '96%'; applyQuality(); const wPost = warmPost(); setSky(MENU.play.sky, true); await Promise.race([Promise.all([wPost, warmCity()]), wait(30000)]).catch(e => console.warn(e)); warmDraw(); await UI.warm(); show($('menu'), true); frame(); window.__ready = true; $('loadBar').style.width = '100%'; $('load').style.opacity = 0; $('load').style.pointerEvents = 'none'; setTimeout(() => show($('load'), false), 750);
-window.__fs = { Stealth, lane0, fireGun, exLeft, keys, BUST, nearW, WALKERS, Police, starsOf, RIGS, traf, Uniform, Chopper, Earn, ATMS, Ride, hitB, nav: { reach, walk, cx_, cz_, AN, spawnCells }, Crowd, Lounge, CAS, SMOKE, Garden, Rig, CLIP, FTN, Hit, Bits, wallDist, Snd, dbg: { vm, VMS, GRIP, renderer, THREE, propInst, KITL, trees, palms, PARK, FRONTS, WIRES, propParts, carGeo }, U, truck, metro, DOF, GPU, TU, get pr() { return autoPR; }, get fA() { return fA; }, sun, scene, pics, G, players, Net, keys, input, slots, safes, cam, renderer, save, UI, Use, Snd, Menu, Goals, EXITS, spots, slotV, slotRoll, slotM, ladders, truckAt, streets: LANE, get away() { return Away; }, skip: () => skipAway(), shell, walk, reach, cellOf, canReach, cols, rooms, floorAt, freeAt, BJ, RL, tables, VMS, MENU, F, GUNS, GUN, get me() { return me; }, get started() { return started; }, play, quit, startRound, emit, hurt, route, spawn, reload, wield, exPh, setEx, inExit, repaint() { firstExp = true; frames = 1; }, wallet, hostFresh, connect, heal, renderView, applyQuality, frameTime: () => fA, info: () => renderer.info.render };
+window.__fs = { Cooler, Stealth, lane0, fireGun, exLeft, keys, BUST, nearW, WALKERS, Police, starsOf, RIGS, traf, Uniform, Chopper, Earn, ATMS, Ride, hitB, nav: { reach, walk, cx_, cz_, AN, spawnCells }, Crowd, Lounge, CAS, SMOKE, Garden, Rig, CLIP, FTN, Hit, Bits, wallDist, Snd, dbg: { vm, VMS, GRIP, renderer, THREE, propInst, KITL, trees, palms, PARK, FRONTS, WIRES, propParts, carGeo }, U, truck, metro, DOF, GPU, TU, get pr() { return autoPR; }, get fA() { return fA; }, sun, scene, pics, G, players, Net, keys, input, slots, safes, cam, renderer, save, UI, Use, Snd, Menu, Goals, EXITS, spots, slotV, slotRoll, slotM, ladders, truckAt, streets: LANE, get away() { return Away; }, skip: () => skipAway(), shell, walk, reach, cellOf, canReach, cols, rooms, floorAt, freeAt, BJ, RL, tables, VMS, MENU, F, GUNS, GUN, get me() { return me; }, get started() { return started; }, play, quit, startRound, emit, hurt, route, spawn, reload, wield, exPh, setEx, inExit, repaint() { firstExp = true; frames = 1; }, wallet, hostFresh, connect, heal, renderView, applyQuality, frameTime: () => fA, info: () => renderer.info.render };
 { const q = new URLSearchParams(location.search); if (q.get('local') && q.get('name')) { save.name = clean(q.get('name')); $('name').value = save.name; play(q.get('room') || ''); } }
 
 </script>
