@@ -8,7 +8,7 @@
 
 **Menu music:** "Mission Complete - Money Game" (Treblo), supplied by the owner of this project. It is not covered by the licences above.
 
-**Water cooler and Meridian cigarette machine:** models and animations made by the owner of this project. Not covered by the licences below or above.
+**Water cooler, Meridian cigarette machine and velvet rope barriers:** models and animations made by the owner of this project. Not covered by the licences below or above.
 
 **Alley wall vents:** model supplied by the owner of this project, simplified for the web by `tools/blender/wallvent.py`. Not covered by the licences above.
 
